@@ -57,17 +57,19 @@ test('first contact imports the recent Zalo chat oldest first, once', async () =
   // Zalo returns newest first; src 1 = from the customer, 0 = from the OA.
   zaloApi.history = [
     { message_id: 'current', src: 1, type: 'text', message: 'Còn hàng không?', time: minutesAgo(0) },
+    { message_id: 'h4', src: 1, type: 'link', message: 'Đèn mẫu', links: [{ title: 'Đèn mẫu', url: 'https://kingcom.com.vn/products/den-mau' }], time: minutesAgo(45) },
     { message_id: 'h3', src: 0, type: 'text', message: 'Dạ mẫu này giá 1.200.000đ ạ', time: minutesAgo(50) },
     { message_id: 'h2', src: 1, type: 'photo', message: '', time: minutesAgo(55) },
     { message_id: 'h1', src: 1, type: 'text', message: 'Shop ơi', time: minutesAgo(60) }
   ];
 
   const result = await importZaloHistory({ userId: 'user-a', oaId: OA, excludeMessageId: 'current', before: Date.now() });
-  assert.equal(result.imported, 3);
+  assert.equal(result.imported, 4);
   assert.deepEqual(await messagesOf('user-a'), [
     { sender_type: 'customer', text: 'Shop ơi', external_message_id: 'h1' },
     { sender_type: 'customer', text: '[Hình ảnh]', external_message_id: 'h2' },
-    { sender_type: 'staff', text: 'Dạ mẫu này giá 1.200.000đ ạ', external_message_id: 'h3' }
+    { sender_type: 'staff', text: 'Dạ mẫu này giá 1.200.000đ ạ', external_message_id: 'h3' },
+    { sender_type: 'customer', text: 'Đèn mẫu\nhttps://kingcom.com.vn/products/den-mau', external_message_id: 'h4' }
   ]);
 
   const again = await importZaloHistory({ userId: 'user-a', oaId: OA, excludeMessageId: 'current' });

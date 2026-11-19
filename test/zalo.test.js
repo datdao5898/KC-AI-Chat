@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
-const { verifyZaloSignature, parseZaloEvent, splitZaloText, extractZaloImageUrls } = require('../src/channels/zalo');
+const { verifyZaloSignature, parseZaloEvent, parseZaloOaEvent, splitZaloText, extractZaloImageUrls } = require('../src/channels/zalo');
 
 function withEnv(values, fn) {
   const previous = {};
@@ -90,6 +90,58 @@ test('parseZaloEvent reads customer images and ignores OA echoes and non-message
   assert.equal(parseZaloEvent({ ...textEvent, event_name: 'follow' }), null);
   assert.equal(parseZaloEvent({ ...textEvent, event_name: 'user_send_sticker' }), null);
   assert.equal(parseZaloEvent({ ...textEvent, message: { msg_id: 'x', text: '  ' } }), null);
+});
+
+test('parseZaloEvent keeps the URL of links customers share', () => {
+  const linkOnly = parseZaloEvent({
+    ...textEvent,
+    event_name: 'user_send_link',
+    message: {
+      msg_id: 'msg-3',
+      text: '',
+      attachments: [{ type: 'link', payload: { url: 'https://kingcom.com.vn/products/den-mau', description: 'Đèn mẫu', thumbnail: 'https://photo.zdn.vn/t.jpg' } }]
+    }
+  });
+  assert.equal(linkOnly.text, 'Đèn mẫu\nhttps://kingcom.com.vn/products/den-mau');
+
+  const withText = parseZaloEvent({
+    ...textEvent,
+    event_name: 'user_send_link',
+    message: {
+      msg_id: 'msg-4',
+      text: 'Mẫu này còn không shop',
+      attachments: [{ type: 'link', payload: { url: 'https://kingcom.com.vn/products/den-mau' } }]
+    }
+  });
+  assert.equal(withText.text, 'Mẫu này còn không shop\nhttps://kingcom.com.vn/products/den-mau');
+
+  const urlAlreadyInText = parseZaloEvent({
+    ...textEvent,
+    event_name: 'user_send_link',
+    message: {
+      msg_id: 'msg-5',
+      text: 'https://kingcom.com.vn/products/den-mau',
+      attachments: [{ type: 'link', payload: { url: 'https://kingcom.com.vn/products/den-mau' } }]
+    }
+  });
+  assert.equal(urlAlreadyInText.text, 'https://kingcom.com.vn/products/den-mau');
+
+  assert.equal(parseZaloEvent({
+    ...textEvent,
+    event_name: 'user_send_link',
+    message: { msg_id: 'msg-6', attachments: [{ type: 'link', payload: { url: 'javascript:alert(1)' } }] }
+  }), null);
+});
+
+test('parseZaloOaEvent keeps the URL of links staff send from the OA inbox', () => {
+  const event = parseZaloOaEvent({
+    event_name: 'oa_send_link',
+    sender: { id: 'oa-1' },
+    recipient: { id: 'user-1' },
+    timestamp: '1700000000000',
+    message: { msg_id: 'oa-msg-1', attachments: [{ type: 'link', payload: { url: 'https://kingcom.com.vn/collections/den' } }] }
+  });
+  assert.equal(event.text, 'https://kingcom.com.vn/collections/den');
 });
 
 test('extractZaloImageUrls only keeps https Zalo CDN images', () => {

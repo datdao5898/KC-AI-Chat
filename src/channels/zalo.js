@@ -211,14 +211,49 @@ function extractZaloImageUrls(message = {}) {
     .slice(0, MAX_IMAGES);
 }
 
+function isHttpUrl(value) {
+  return /^https?:\/\/\S+$/i.test(String(value || '').trim());
+}
+
+// Shared links arrive as attachments (webhook: {type:'link', payload:{url,description}})
+// or as `links` on conversation-history items; only the http(s) URL and title are kept.
+function extractZaloLinks(source = {}) {
+  const attachments = Array.isArray(source.attachments) ? source.attachments : [];
+  const fromAttachments = attachments
+    .filter(attachment => String(attachment?.type || '').toLowerCase() === 'link')
+    .map(attachment => ({
+      url: attachment?.payload?.url,
+      title: attachment?.payload?.title || attachment?.payload?.description
+    }));
+  const fromHistory = (Array.isArray(source.links) ? source.links : [])
+    .map(link => ({ url: link?.url || link?.href, title: link?.title || link?.description }));
+  const seen = new Set();
+  return [...fromAttachments, ...fromHistory]
+    .map(link => ({ url: String(link.url || '').trim(), title: String(link.title || '').trim() }))
+    .filter(link => isHttpUrl(link.url) && !seen.has(link.url) && seen.add(link.url));
+}
+
+// Text of a message plus any shared link URLs it does not already contain, so the
+// dashboard shows the link and the AI can match a product URL from it.
+function textWithLinks(text = '', links = []) {
+  const base = String(text || '').trim();
+  const lines = base ? [base] : [];
+  for (const link of links) {
+    if (base.includes(link.url)) continue;
+    if (!base && link.title && !lines.length) lines.push(link.title);
+    lines.push(link.url);
+  }
+  return lines.join('\n');
+}
+
 // Normalizes a webhook body into an incoming customer message, or null for events
 // the AI should not answer (OA/staff echoes, follows, seen receipts, stickers...).
 function parseZaloEvent(body = {}) {
   const eventName = String(body.event_name || '');
-  if (!['user_send_text', 'user_send_image'].includes(eventName)) return null;
+  if (!['user_send_text', 'user_send_image', 'user_send_link'].includes(eventName)) return null;
   const message = body.message || {};
   const userId = String(body.sender?.id || '').trim();
-  const text = String(message.text || '').trim();
+  const text = textWithLinks(message.text, extractZaloLinks(message));
   const imageUrls = eventName === 'user_send_image' ? extractZaloImageUrls(message) : [];
   if (!userId || (!text && !imageUrls.length)) return null;
   return {
@@ -244,7 +279,7 @@ function parseZaloOaEvent(body = {}) {
     userId,
     oaId: String(body.sender?.id || '').trim(),
     messageId,
-    text: String(message.text || '').trim() || mediaLabel(type),
+    text: textWithLinks(message.text, extractZaloLinks(message)) || mediaLabel(type),
     time: Number(body.timestamp) || Date.now()
   };
 }
@@ -261,6 +296,16 @@ function zaloConversationFor(userId, oaId, customerAttrs = {}) {
     customer,
     conversation: await getOrCreateConversation(customer.id, 'zalo', source.sourceKey, source.sourceName, source.sourceGroup)
   }));
+}
+
+function historyItemText(item = {}) {
+  if (item.type === 'text') return String(item.message || '').trim();
+  if (item.type === 'link' || item.type === 'links') {
+    const links = extractZaloLinks(item);
+    if (!links.length && isHttpUrl(item.url || item.href)) links.push({ url: String(item.url || item.href).trim(), title: '' });
+    return textWithLinks(item.message, links) || mediaLabel(item.type);
+  }
+  return mediaLabel(item.type);
 }
 
 // Recent chat between the OA and a user, oldest first (Zalo pages 10 messages per call).
@@ -282,7 +327,7 @@ async function fetchZaloHistory(userId, oaId, limit = Number(process.env.ZALO_HI
     .map(item => ({
       messageId: String(item.message_id || ''),
       fromCustomer: Number(item.src) === 1,
-      text: item.type === 'text' ? String(item.message || '').trim() : mediaLabel(item.type),
+      text: historyItemText(item),
       time: Number(item.time) || 0
     }))
     .filter(item => item.messageId && item.text && item.time)
@@ -443,6 +488,7 @@ module.exports = {
   importZaloHistory,
   recordZaloStaffMessage,
   extractZaloImageUrls,
+  extractZaloLinks,
   splitZaloText,
   buildZaloConnectUrl,
   completeZaloConnect,
