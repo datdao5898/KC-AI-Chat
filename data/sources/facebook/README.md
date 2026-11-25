@@ -4,6 +4,7 @@ Put page-specific knowledge in these folders:
 
 - `1184640711390003` -> Synco
 - `260016447958834` -> Viltrox
+- `103828649381442` -> NewLite (dung chung du lieu `website/newlite` qua `sharesDataWith`)
 
 Each folder can contain:
 

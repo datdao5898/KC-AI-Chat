@@ -125,12 +125,13 @@ function safeEqual(a, b) {
 }
 
 function verifySignature(req) {
-  const secret = process.env.FACEBOOK_APP_SECRET || '';
-  if (!secret) return process.env.REQUIRE_WEBHOOK_SIGNATURES === 'false';
+  // FACEBOOK_APP_SECRET may list several secrets (comma separated) when pages are
+  // connected through different Facebook apps.
+  const secrets = String(process.env.FACEBOOK_APP_SECRET || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!secrets.length) return process.env.REQUIRE_WEBHOOK_SIGNATURES === 'false';
   const sig = req.headers['x-hub-signature-256'];
   if (!sig || !req.rawBody) return false;
-  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex');
-  return safeEqual(sig, expected);
+  return secrets.some(secret => safeEqual(sig, 'sha256=' + crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex')));
 }
 
 function verifyHmacSignature(req, secret, headerNames) {

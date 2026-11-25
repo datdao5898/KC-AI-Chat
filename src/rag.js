@@ -326,7 +326,10 @@ function stockStatusText(product = {}) {
 function loadProducts(options = {}) {
   const sourceKey = options.sourceKey || '';
   if (isScopedFacebookSource(sourceKey)) {
-    const file = sourceCatalogFile(path.join(SOURCES_DIR, ...String(sourceKey).split('/')));
+    let file = sourceCatalogFile(path.join(SOURCES_DIR, ...String(sourceKey).split('/')));
+    // A page without its own catalog may reuse another source's (e.g. NewLite page -> website/newlite).
+    const shared = String(readSourceConfig(sourceKey).sharesDataWith || '').trim();
+    if (!fs.existsSync(file) && shared) file = sourceCatalogFile(path.join(SOURCES_DIR, ...shared.split('/')));
     return fs.existsSync(file) ? dedupeProducts(fileRows(file)) : [];
   }
 
