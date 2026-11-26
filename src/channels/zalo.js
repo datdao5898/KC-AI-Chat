@@ -170,6 +170,20 @@ const USER_DETAIL_RETRY_MS = 6 * 60 * 60 * 1000;
 const PROFILE_MISS_TTL_MS = 30 * 60 * 1000;
 const profileMisses = new Map();
 let userDetailBlockedAt = 0;
+// Zalo caps how often an OA may call its read APIs ("Your OA reached limit call api").
+// After that, name lookups pause so the remaining quota is left for history import.
+const RATE_LIMIT_PAUSE_MS = 60 * 60 * 1000;
+const BACKFILL_DELAY_MS = 1500;
+const BACKFILL_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let rateLimitedAt = 0;
+
+function isZaloRateLimit(error) {
+  return /reached limit/i.test(String(error?.message || ''));
+}
+
+function zaloRateLimited() {
+  return Boolean(rateLimitedAt) && Date.now() - rateLimitedAt < RATE_LIMIT_PAUSE_MS;
+}
 
 // Picks the user's display name from v2.0/oa/conversation items by matching ids,
 // so it works whether the message went from the user or to the user.
@@ -220,6 +234,7 @@ async function getZaloUserProfile(userId, context = {}) {
   const cacheKey = `${oaId}:${id}`;
   if (profileCache.has(cacheKey)) return profileCache.get(cacheKey);
   if (Date.now() - (profileMisses.get(cacheKey) || 0) < PROFILE_MISS_TTL_MS) return null;
+  if (zaloRateLimited()) return null;
   if (!await getAccessToken(oaId)) return null;
   try {
     const name = await zaloNameFromUserDetail(oaId, id) || await zaloNameFromHistory(oaId, id);
@@ -232,6 +247,11 @@ async function getZaloUserProfile(userId, context = {}) {
     profileMisses.delete(cacheKey);
     return profile;
   } catch (e) {
+    if (isZaloRateLimit(e)) {
+      if (!zaloRateLimited()) console.warn('[ZALO PROFILE] rate_limited, pausing name lookups', JSON.stringify({ oaId }));
+      rateLimitedAt = Date.now();
+      return null;
+    }
     profileMisses.set(cacheKey, Date.now());
     console.warn('[ZALO PROFILE] failed_to_fetch', JSON.stringify({ userId: id, oaId, error: e.message }));
     return null;
@@ -256,14 +276,27 @@ async function backfillZaloCustomerNames() {
   `);
   let updated = 0;
   for (const row of rows) {
+    if (zaloRateLimited()) return { updated, total: rows.length, stopped: 'rate_limited' };
     const sourceKey = String(row.source_key || '');
     const oaId = sourceKey.startsWith('zalo/') ? sourceKey.split('/')[1] : '';
     const profile = await getZaloUserProfile(row.external_id, { raw: { oa_id: oaId } });
-    if (!profile?.name) continue;
-    await getOrCreateCustomer('zalo', row.external_id, { name: profile.name });
-    updated += 1;
+    if (profile?.name) {
+      await getOrCreateCustomer('zalo', row.external_id, { name: profile.name });
+      updated += 1;
+    }
+    await new Promise(resolve => setTimeout(resolve, BACKFILL_DELAY_MS));
   }
   return { updated, total: rows.length };
+}
+
+// Runs the backfill now and every few hours, so names skipped because of the
+// API limit are filled in on a later run.
+function startZaloNameBackfill() {
+  const run = () => backfillZaloCustomerNames()
+    .then(result => console.log('[ZALO PROFILE] backfill_done', JSON.stringify(result)))
+    .catch(err => console.warn('[ZALO PROFILE] backfill_failed', err.message));
+  setTimeout(run, 2000);
+  setInterval(run, BACKFILL_INTERVAL_MS).unref();
 }
 
 function safeEqual(a, b) {
@@ -565,6 +598,7 @@ module.exports = {
   getZaloUserProfile,
   zaloNameFromConversation,
   backfillZaloCustomerNames,
+  startZaloNameBackfill,
   verifyZaloSignature,
   parseZaloEvent,
   parseZaloOaEvent,
