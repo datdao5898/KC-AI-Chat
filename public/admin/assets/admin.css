@@ -1050,6 +1050,41 @@ pre {
   font-weight: 900;
 }
 
+.conversation-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  margin-right: auto;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  color: var(--kc-primary);
+  background: var(--kc-primary-soft);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+}
+
+.conversation-channel .inbox-icon,
+.conversation-channel svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+.conversation-channel svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.conversation-channel.zalo { color: #0068ff; background: #e5f0ff; }
+.conversation-channel.website { color: #047857; background: #dcfce7; }
+.conversation-channel.facebook { color: #1877f2; background: #e7f0fd; }
+[data-theme="dark"] .conversation-channel.zalo { color: #8ab8ff; background: rgba(0, 104, 255, .18); }
+[data-theme="dark"] .conversation-channel.website { color: #6ee7b7; background: rgba(16, 185, 129, .16); }
+[data-theme="dark"] .conversation-channel.facebook { color: #93b9f8; background: rgba(24, 119, 242, .18); }
+
 .conversation-row time {
   flex: 0 0 auto;
   color: var(--kc-muted);

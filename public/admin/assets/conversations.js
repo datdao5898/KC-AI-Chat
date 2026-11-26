@@ -239,10 +239,15 @@
   function convItem(conv) {
     const active = data.selected?.conversation?.id === conv.id;
     const showSource = !data.activeSource.startsWith('source:');
+    const group = groupKey(conv);
+    const channelTag = data.activeGroup === 'all'
+      ? `<span class="conversation-channel ${KC.esc(group)}">${icon(channelIcons[group] || channelIcons.common)}${KC.esc(sourceGroupLabel(group))}</span>`
+      : '';
     return `
       <button class="conversation-row ${conv.needs_human ? 'need' : ''} ${active ? 'active' : ''}" data-open-conv="${KC.esc(conv.id)}" type="button">
         <div class="conversation-row-main">
           <span class="conversation-name">${KC.esc(convName(conv))}</span>
+          ${channelTag}
           <time title="${KC.esc(KC.t('lastMessageAt'))}">${KC.esc(KC.shortDate(lastActivity(conv)))}</time>
         </div>
         ${showSource ? `<div class="conversation-source">${KC.esc(conv.source_name || sourceGroupLabel(groupKey(conv)))}</div>` : ''}
