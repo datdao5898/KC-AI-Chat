@@ -7,7 +7,7 @@ const cors = require('cors');
 const { rateLimit } = require('express-rate-limit');
 const { initDb } = require('./db');
 const { backfillFacebookCustomerNames } = require('./channels/facebook');
-const { startZaloTokenScheduler } = require('./channels/zalo');
+const { startZaloTokenScheduler, backfillZaloCustomerNames } = require('./channels/zalo');
 const webhooks = require('./routes/webhooks');
 const admin = require('./routes/admin');
 const { startCatalogSyncScheduler } = require('./catalogSync');
@@ -219,6 +219,9 @@ async function startServer() {
       backfillFacebookCustomerNames()
         .then(result => console.log('[FB PROFILE] backfill_done', JSON.stringify(result)))
         .catch(err => console.warn('[FB PROFILE] backfill_failed', err.message));
+      backfillZaloCustomerNames()
+        .then(result => console.log('[ZALO PROFILE] backfill_done', JSON.stringify(result)))
+        .catch(err => console.warn('[ZALO PROFILE] backfill_failed', err.message));
     }, 2000);
   });
 }

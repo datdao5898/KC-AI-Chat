@@ -162,26 +162,108 @@ async function sendZaloMessage(userId, text, context = {}) {
   return { oaId, messageIds: results };
 }
 
+// Zalo answers -212 ("App has not registed this api") for user/detail when the OA
+// lacks access to the user-info API. The conversation API still carries each
+// side's display name, so the name is read from there instead.
+const USER_DETAIL_BLOCKED_CODE = -212;
+const USER_DETAIL_RETRY_MS = 6 * 60 * 60 * 1000;
+const PROFILE_MISS_TTL_MS = 30 * 60 * 1000;
+const profileMisses = new Map();
+let userDetailBlockedAt = 0;
+
+// Picks the user's display name from v2.0/oa/conversation items by matching ids,
+// so it works whether the message went from the user or to the user.
+function zaloNameFromConversation(items, userId) {
+  const id = String(userId || '');
+  for (const item of Array.isArray(items) ? items : []) {
+    const name = String(item.from_id) === id ? item.from_display_name
+      : String(item.to_id) === id ? item.to_display_name
+        : '';
+    if (String(name || '').trim()) return String(name).trim();
+  }
+  return '';
+}
+
+async function zaloNameFromUserDetail(oaId, userId) {
+  if (userDetailBlockedAt && Date.now() - userDetailBlockedAt < USER_DETAIL_RETRY_MS) return '';
+  try {
+    const data = await callOaApi(oaId, {
+      method: 'get',
+      url: `${API_BASE}/v3.0/oa/user/detail`,
+      params: { data: JSON.stringify({ user_id: userId }) }
+    });
+    userDetailBlockedAt = 0;
+    return String(data.data?.display_name || '').trim();
+  } catch (e) {
+    if (e.zaloCode === USER_DETAIL_BLOCKED_CODE) {
+      if (!userDetailBlockedAt) console.warn('[ZALO PROFILE] user_detail_blocked, reading names from conversations', JSON.stringify({ oaId }));
+      userDetailBlockedAt = Date.now();
+      return '';
+    }
+    throw e;
+  }
+}
+
+async function zaloNameFromHistory(oaId, userId) {
+  const data = await callOaApi(oaId, {
+    method: 'get',
+    url: `${API_BASE}/v2.0/oa/conversation`,
+    params: { data: JSON.stringify({ user_id: userId, offset: 0, count: 5 }) }
+  });
+  return zaloNameFromConversation(data.data, userId);
+}
+
 async function getZaloUserProfile(userId, context = {}) {
   const id = String(userId || '').trim();
   if (!id) return null;
   const oaId = await resolveOaId(extractOaId(context));
   const cacheKey = `${oaId}:${id}`;
   if (profileCache.has(cacheKey)) return profileCache.get(cacheKey);
+  if (Date.now() - (profileMisses.get(cacheKey) || 0) < PROFILE_MISS_TTL_MS) return null;
+  if (!await getAccessToken(oaId)) return null;
   try {
-    const data = await callOaApi(oaId, {
-      method: 'get',
-      url: `${API_BASE}/v3.0/oa/user/detail`,
-      params: { data: JSON.stringify({ user_id: id }) }
-    });
-    if (data.dryRun) return null;
-    const profile = { id, name: String(data.data?.display_name || '').trim(), oaId };
-    if (profile.name) profileCache.set(cacheKey, profile);
+    const name = await zaloNameFromUserDetail(oaId, id) || await zaloNameFromHistory(oaId, id);
+    if (!name) {
+      profileMisses.set(cacheKey, Date.now());
+      return null;
+    }
+    const profile = { id, name, oaId };
+    profileCache.set(cacheKey, profile);
+    profileMisses.delete(cacheKey);
     return profile;
   } catch (e) {
+    profileMisses.set(cacheKey, Date.now());
     console.warn('[ZALO PROFILE] failed_to_fetch', JSON.stringify({ userId: id, oaId, error: e.message }));
     return null;
   }
+}
+
+// Fills in names for Zalo customers saved before names could be fetched.
+async function backfillZaloCustomerNames() {
+  if (process.env.ZALO_BACKFILL_NAMES === 'false') return { skipped: true };
+  const { rows } = await db.query(`
+    SELECT cu.external_id,
+      (
+        SELECT c.source_key
+        FROM conversations c
+        WHERE c.customer_id = cu.id AND c.channel='zalo' AND COALESCE(c.source_key,'') LIKE 'zalo/%'
+        ORDER BY c.updated_at DESC, c.id DESC
+        LIMIT 1
+      ) AS source_key
+    FROM customers cu
+    WHERE cu.channel='zalo' AND COALESCE(cu.name,'')=''
+    ORDER BY cu.updated_at DESC, cu.id DESC
+  `);
+  let updated = 0;
+  for (const row of rows) {
+    const sourceKey = String(row.source_key || '');
+    const oaId = sourceKey.startsWith('zalo/') ? sourceKey.split('/')[1] : '';
+    const profile = await getZaloUserProfile(row.external_id, { raw: { oa_id: oaId } });
+    if (!profile?.name) continue;
+    await getOrCreateCustomer('zalo', row.external_id, { name: profile.name });
+    updated += 1;
+  }
+  return { updated, total: rows.length };
 }
 
 function safeEqual(a, b) {
@@ -481,6 +563,8 @@ function startZaloTokenScheduler() {
 module.exports = {
   sendZaloMessage,
   getZaloUserProfile,
+  zaloNameFromConversation,
+  backfillZaloCustomerNames,
   verifyZaloSignature,
   parseZaloEvent,
   parseZaloOaEvent,

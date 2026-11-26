@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
-const { verifyZaloSignature, parseZaloEvent, parseZaloOaEvent, splitZaloText, extractZaloImageUrls } = require('../src/channels/zalo');
+const { verifyZaloSignature, parseZaloEvent, parseZaloOaEvent, splitZaloText, extractZaloImageUrls, zaloNameFromConversation } = require('../src/channels/zalo');
 
 function withEnv(values, fn) {
   const previous = {};
@@ -161,4 +161,14 @@ test('splitZaloText keeps short replies whole and splits long ones under the 200
   assert.equal(chunks.length, 3);
   assert.ok(chunks.every(chunk => chunk.length <= 2000));
   assert.equal(chunks.join(''), paragraph.repeat(3));
+});
+
+test('zaloNameFromConversation reads the user name from either side of a message', () => {
+  const oa = { id: '3975', name: 'Kingcom OA' };
+  const sent = { src: 0, from_id: oa.id, from_display_name: oa.name, to_id: '7775', to_display_name: 'Ngọc Anh Hr' };
+  const received = { src: 1, from_id: '4250', from_display_name: 'Phan Hiền ', to_id: oa.id, to_display_name: oa.name };
+  assert.equal(zaloNameFromConversation([sent], '7775'), 'Ngọc Anh Hr');
+  assert.equal(zaloNameFromConversation([received], '4250'), 'Phan Hiền');
+  assert.equal(zaloNameFromConversation([sent], '9999'), '');
+  assert.equal(zaloNameFromConversation(undefined, '7775'), '');
 });
