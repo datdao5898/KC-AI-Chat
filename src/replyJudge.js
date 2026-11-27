@@ -1,7 +1,7 @@
 const { detectMessageLanguage } = require('./ai');
 const { resolveCustomerBrand } = require('./sourceRegistry');
 const { chatCompletion } = require('./llmClient');
-const { loadTextFile } = require('./rag');
+const { loadTextFile, stockStatusText } = require('./rag');
 const { buildContactPromptBlock, getVerifiedContact } = require('./storeContacts');
 const { detectPolicyTopic, policySectionText } = require('./policyAnswers');
 const { normalizeContext, isContextualProductFollowUp, isAlternativeProductRequest } = require('./conversationContext');
@@ -119,6 +119,7 @@ function summarizeProducts(ragProducts = [], includeDescriptions = false) {
       sku ? `SKU: ${sku}` : '',
       brand ? `Brand/category: ${brand}` : '',
       price ? `Price: ${price}` : '',
+      `Stock status (synced from inventory, no quantities): ${stockStatusText(product)}`,
       url ? `Link: ${url}` : '',
       description ? `Catalog description/specifications: ${description}` : ''
     ].filter(Boolean).join(' | ');
@@ -278,6 +279,22 @@ function buildLocalJudgeFallback(payload = {}) {
     }
   }
 
+  // REPLY_JUDGE_FAIL_CLOSED=true: when the judge model errors, hand off instead of sending an unchecked draft.
+  if (process.env.REPLY_JUDGE_FAIL_CLOSED === 'true') {
+    return {
+      approve: false,
+      inferredCustomerNeed: '',
+      riskType: 'judge_unavailable',
+      reason: `Judge unavailable, handing off instead of sending an unchecked draft: ${payload?.reason || ''}`.trim(),
+      severity: 'medium',
+      confidence: 0.2,
+      needsHandoff: true,
+      correctedReply: buildSafeUnavailableReply(payload),
+      correctedSimilarity: 0,
+      error: payload?.reason || ''
+    };
+  }
+
   return {
     approve: true,
     inferredCustomerNeed: '',
@@ -385,6 +402,7 @@ function buildJudgePrompt({
     'Audit checklist:',
     '1. Answer the latest customer message. Use old context only for a real follow-up. An alternative-product request may intentionally change model/brand within active source scope.',
     '2. Every product name, SKU, price, seller link, stock, policy, or store fact must be supported by the evidence pack. Reject invented or mismatched facts immediately.',
+    '   Stock: the evidence pack stock status is synced from the store inventory. Saying "còn hàng"/"hết hàng" (in stock/out of stock) is allowed when it matches that status. Reject any exact stock quantity, and reject an in-stock claim when the status is unknown ("chua ro").',
     '3. Reject a reply that changes the active product on a follow-up, changes source/brand, or lists unrelated products.',
     '4. Official web sources support only usage, setup, connection, configuration, and troubleshooting; never commercial facts.',
     '5. A brief, polite staff handoff is acceptable when data is insufficient. Check language, tone, and do not ask for a phone again when one is already known.',

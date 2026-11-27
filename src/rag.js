@@ -773,6 +773,7 @@ module.exports = {
   modelCodes,
   loadProducts,
   stockStatus,
+  stockStatusText,
   sourceCatalogFile,
   fileRows,
   loadTextFile,

@@ -97,6 +97,34 @@ test('judge unavailable fallback does not force handoff', () => {
   assert.match(result.reason, /Judge unavailable/);
 });
 
+test('judge unavailable fallback hands off when REPLY_JUDGE_FAIL_CLOSED=true', () => {
+  process.env.REPLY_JUDGE_FAIL_CLOSED = 'true';
+  try {
+    const result = judgeUnavailableResult('OpenAI 400: reasoning is mandatory');
+    assert.equal(result.approve, false);
+    assert.equal(result.needsHandoff, true);
+    assert.match(result.correctedReply, /chuyển thông tin cho nhân viên/);
+  } finally {
+    delete process.env.REPLY_JUDGE_FAIL_CLOSED;
+  }
+});
+
+test('judge prompt shows synced stock status without quantities', () => {
+  const prompt = buildJudgePrompt({
+    userText: 'MT-38 còn hàng không',
+    reply: 'Dạ MT-38 còn hàng ạ.',
+    ragProducts: [
+      { name: 'Ulanzi MT-38', price: '179000', stock_total: '27', url: 'https://kingcom.com.vn/products/mt-38' },
+      { name: 'Ulanzi MT-99', price: '199000', stock_total: '0' },
+      { name: 'Ulanzi MT-00', price: '99000' }
+    ]
+  });
+  assert.match(prompt, /Ulanzi MT-38[^\n]*Stock status[^\n]*con hang/);
+  assert.match(prompt, /Ulanzi MT-99[^\n]*het hang/);
+  assert.match(prompt, /Ulanzi MT-00[^\n]*chua ro/);
+  assert.doesNotMatch(prompt, /\b27\b/);
+});
+
 test('judge unavailable fallback blocks obvious product drift on follow-up questions', () => {
   const result = judgeUnavailableResult('OpenAI returned empty response (finish_reason=length)', {
     userText: 'có kèm remote không',
