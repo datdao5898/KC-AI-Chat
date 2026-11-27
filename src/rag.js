@@ -274,6 +274,9 @@ function dedupeProducts(products) {
   return out;
 }
 
+// Catalog used for the "common" source and messages without a source (admin stats, search).
+const DEFAULT_CATALOG_SOURCE = String(process.env.DEFAULT_CATALOG_SOURCE || 'website/kingcom').trim();
+
 const BRANDS_CACHE = new WeakMap();
 
 function getKnownProductBrands() {
@@ -349,6 +352,11 @@ function loadProducts(options = {}) {
       return dedupeProducts(products);
     }
   }
+
+  // No source-specific or common catalog: use the default store's synced catalog
+  // (live prices/stock) before the old hand-maintained data/products.csv.
+  const defaultRows = fileRows(sourceCatalogFile(path.join(SOURCES_DIR, ...DEFAULT_CATALOG_SOURCE.split('/'))));
+  if (defaultRows.length) return dedupeProducts(defaultRows);
 
   const legacyFile = path.join(DATA_DIR, 'products.csv');
   if (fs.existsSync(legacyFile)) {

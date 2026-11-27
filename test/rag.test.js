@@ -244,3 +244,11 @@ test('required livestream category keeps core devices and excludes livestream ac
   assert.ok(products.some(product => product.sku === 'FG121'));
   assert.ok(products.every(product => !/\b(chan de|micro|den livestream)\b/i.test(normalize(product.name || ''))));
 });
+
+test('common source and sourceless lookups use the default store catalog, not the legacy products.csv', () => {
+  const { loadProducts } = require('../src/rag');
+  const kingcom = loadProducts({ sourceKey: 'website/kingcom' });
+  assert.ok(kingcom.length > 0);
+  assert.strictEqual(loadProducts({ sourceKey: 'common' }).length, kingcom.length);
+  assert.strictEqual(loadProducts().length, kingcom.length);
+});
