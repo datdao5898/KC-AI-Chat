@@ -194,10 +194,23 @@ function productIdentityWords(text = '') {
     .filter(word => !PRODUCT_IDENTITY_STOPWORDS.has(word));
 }
 
+// Generic words that do not name a model: "den" (light), "co tot khong", "mau nao khac".
+const BROWSE_WORDS = new Set(['den', 'con', 'cua', 'tot', 'nao', 'khac', 'ngoai', 're', 'dep', 'xin', 'chat', 'luong', 'ok', 'on', 'hay', 'nhat']);
+
+// "tripod ulanzi", "micro boya": brand + product type only, no model. The customer is
+// browsing a category, so no single product should be guessed (it would narrow the list to one).
+function isBrandCategoryRequest(text = '', brand = '') {
+  if (!brand) return false;
+  const brandWords = new Set(normalize(brand).split(/\s+/).filter(Boolean));
+  const rest = productIdentityWords(text).filter(word => !brandWords.has(word));
+  return rest.length > 0 && rest.every(word => Boolean(inferCategory(word)) || BROWSE_WORDS.has(word));
+}
+
 function shouldLookupProduct(text = '', sourceKey = '') {
   if (extractProductPageUrls(text).length) return true;
   if (codeLikeWords(text).length) return true;
   const explicitBrand = extractExplicitBrand(text, sourceKey);
+  if (isBrandCategoryRequest(text, explicitBrand)) return false;
   const identity = productIdentityWords(text);
   return Boolean(explicitBrand && identity.length >= 2);
 }

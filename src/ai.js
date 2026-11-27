@@ -3036,9 +3036,19 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
   }
 
   let searchQuery = buildSearchQuery(userText, history, customer, resolvedConversationContext);
+  // "ngoài hãng Ulanzi": search the product type, then drop that brand (fetch more first,
+  // because the excluded brand can fill the top results).
+  const excludedBrand = String(resolvedConversationContext.excluded_brand || '').trim();
+  const notExcludedBrand = product => !excludedBrand
+    || !normalize(`${product.vendor || ''} ${product.brand || ''} ${product.name || product.title || ''}`).includes(normalize(excludedBrand));
+  if (excludedBrand) {
+    searchQuery = categorySearchTerms(resolvedConversationContext.requested_category)
+      || normalize(searchQuery).replace(new RegExp(`\\b${normalize(excludedBrand)}\\b`, 'g'), ' ').trim()
+      || searchQuery;
+  }
   const retrievalOptions = {
     sourceKey,
-    topK: policyQuestion ? 0 : ((guidanceQuestion || specsQuestion) ? 1 : 12),
+    topK: policyQuestion ? 0 : ((guidanceQuestion || specsQuestion) ? 1 : (excludedBrand ? 60 : 12)),
     includeDescriptions: true,
     descriptionMaxChars: specsQuestion ? 3500 : 800,
     requiredCategory: resolvedConversationContext.requested_category || '',
@@ -3053,6 +3063,7 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
   if (resolvedConversationContext.alternative_product_request) {
     products = products.filter(product => !isSameProduct(product, resolvedConversationContext));
   }
+  products = products.filter(notExcludedBrand);
   if (
     !policyQuestion
     && !products.length
@@ -3075,6 +3086,7 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
         if (resolvedConversationContext.alternative_product_request) {
           products = products.filter(product => !isSameProduct(product, resolvedConversationContext));
         }
+        products = products.filter(notExcludedBrand);
       }
     }
   }

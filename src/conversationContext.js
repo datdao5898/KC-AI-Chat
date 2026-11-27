@@ -58,6 +58,16 @@ function isAlternativeProductRequest(text) {
   return directAlternative || categoryAlternative;
 }
 
+// "ngoài hãng Ulanzi", "trừ Ulanzi", "không phải Ulanzi", "hãng khác ngoài Ulanzi", "không lấy Ulanzi".
+function extractExcludedBrand(text = '', brand = '') {
+  const b = normalize(brand);
+  if (!b) return '';
+  const n = normalize(text);
+  const esc = b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cue = new RegExp(`\\b(ngoai|tru|khong phai|khac|khong lay|khong dung|khong thich|khong muon)\\s+(cua\\s+)?(hang|thuong hieu|brand|cua)?\\s*${esc}\\b`);
+  return cue.test(n) ? brand : '';
+}
+
 function inferRequestedCategory(text) {
   return inferCategory(text);
 }
@@ -213,7 +223,11 @@ function resolveConversationContext({
     : parseCustomerMessage(userText, { sourceKey, sourceName, sourceGroup, existingContext: previous });
   const explicit = findExplicitProduct(userText, sourceKey);
   const contextualFollowUp = isContextualProductFollowUp(userText);
-  const alternativeRequest = isAlternativeProductRequest(userText);
+  const excludedBrand = extractExcludedBrand(
+    userText,
+    customerIntent?.signals?.brand_source === 'message' ? customerIntent.brand : ''
+  );
+  const alternativeRequest = isAlternativeProductRequest(userText) || Boolean(excludedBrand);
   // A bare brand name (for example "mua Synco") is not enough to infer a product type.
   const inferredCategory = customerIntent?.signals?.brand_only
     ? ''
@@ -239,6 +253,7 @@ function resolveConversationContext({
     customer_intent: customerIntent,
     new_category_request: newCategoryRequest,
     alternative_product_request: false,
+    excluded_brand: excludedBrand,
     context_confidence: newCategoryRequest ? 0 : Number(previous.context_confidence || 0),
     needs_clarification: false,
     clarification_reason: ''
@@ -411,6 +426,7 @@ function updateContextFromReply({
 }
 
 module.exports = {
+  extractExcludedBrand,
   normalizeContext,
   identityWords,
   isContextualProductFollowUp,

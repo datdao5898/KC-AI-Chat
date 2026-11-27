@@ -16,6 +16,14 @@ function hasPhrase(msg, phrases) {
   return phrases.some(p => msg.includes(normalize(p)));
 }
 
+// "của hãng" (of the brand) and "cửa hàng" (store) are both "cua hang" without accents.
+// Accented text must say "cửa hàng"; unaccented text can only be matched loosely.
+function mentionsStore(raw, msg) {
+  const lower = String(raw || '').toLowerCase().normalize('NFC');
+  const accented = /[À-ɏḀ-ỿ]/.test(lower);
+  return accented ? lower.includes('cửa hàng') : /\bcua hang\b/.test(msg);
+}
+
 function hasWord(msg, words) {
   const tokens = new Set(msg.split(/\s+/).filter(Boolean));
   return words.some(w => tokens.has(normalize(w)));
@@ -110,7 +118,7 @@ function classifyIntent(text) {
   if (hasPhrase(msg, ['i want to buy', 'want to buy', 'looking to buy']) || hasWord(msg, ['buy'])) return { intent: 'buy', confidence: 0.85 };
 
   if (hasPhrase(msg, ['nhân viên','người thật','gặp tư vấn','gọi lại','hotline'])) return { intent: 'human', confidence: 0.9 };
-  if (hasPhrase(msg, ['địa chỉ','dia chi','ở đâu','o dau','cửa hàng','cua hang','shop ở đâu','shop o dau'])) return { intent: 'store_info', confidence: 0.9 };
+  if (hasPhrase(msg, ['địa chỉ','dia chi','ở đâu','o dau','shop ở đâu','shop o dau']) || mentionsStore(raw, msg)) return { intent: 'store_info', confidence: 0.9 };
   if (hasPhrase(msg, [
     'có nhiều sản phẩm', 'co nhieu san pham', 'có nhiều sp', 'co nhieu sp',
     'kingcom có nhiều', 'kingcom co nhieu', 'bên mình có nhiều', 'ben minh co nhieu',
