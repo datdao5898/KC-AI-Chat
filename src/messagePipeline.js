@@ -635,7 +635,8 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     aiSource: validation.ok ? aiSource : 'validator_safe_fallback',
     searchQuery,
     webSources,
-    conversationContext: effectiveConversationContext
+    conversationContext: effectiveConversationContext,
+    agentEvidence: replyResult.agentEvidence || ''
   });
   if (!judge.approve) {
     if (judge.correctedReply) {

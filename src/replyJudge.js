@@ -325,7 +325,8 @@ function buildJudgePrompt({
   aiSource = '',
   searchQuery = '',
   webSources = [],
-  conversationContext = {}
+  conversationContext = {},
+  agentEvidence = ''
 }) {
   const language = detectMessageLanguage(userText, history);
   const expectedBrand = customerBrand || resolveCustomerBrand({ sourceKey, sourceName, sourceGroup });
@@ -383,6 +384,11 @@ function buildJudgePrompt({
     '',
     'Catalog products returned by retrieval (top matches only):',
     productsText || '(none)',
+    ...(agentEvidence ? [
+      '',
+      'Tool results the reply agent looked up (catalog search, product details, policy text, verified store info). These are trusted evidence: facts in the draft that match them are supported.',
+      compactText(agentEvidence, 7000)
+    ] : []),
     '',
     'Official web sources used for product guidance (compact):',
     webSourcesText || '(none)',

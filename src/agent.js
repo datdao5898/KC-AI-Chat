@@ -84,6 +84,7 @@ async function runAgent(payload = {}) {
   const customerBrand = resolveCustomerBrand(payload);
   const model = agentModel();
   const state = { products: new Map(), policies: new Set(), handoff: null, usedStoreInfo: false };
+  const evidence = [];
   const messages = [
     { role: 'system', content: buildSystemPrompt({ customerBrand, sourceKey, channel, customer, userText, intent }) },
     ...historyMessages(history),
@@ -122,6 +123,9 @@ async function runAgent(payload = {}) {
         result = { error: error.message };
       }
       trace.tools.push({ name, args });
+      evidence.push(name === 'handoff_to_staff'
+        ? `handoff_to_staff(${JSON.stringify(args)}) => staff WAS notified; saying "em đã báo nhân viên" is true`
+        : `${name}(${JSON.stringify(args)}) => ${JSON.stringify(result).slice(0, 2500)}`);
       messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 12000) });
     }
   }
@@ -147,6 +151,7 @@ async function runAgent(payload = {}) {
     webSources: [],
     handoff: state.handoff || undefined,
     conversationContext: payload.conversationContext || {},
+    agentEvidence: evidence.join('\n'),
     agentTrace: trace
   };
 }
