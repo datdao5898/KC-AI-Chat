@@ -104,7 +104,51 @@ async function chatCompletion({
   throw lastEmptyError || new Error('OpenAI returned empty response');
 }
 
+// One chat turn that may return tool calls (OpenAI-compatible "tools"). Returns the
+// assistant text and tool calls plus usage, so the caller runs the tool loop.
+async function chatWithTools({
+  messages,
+  tools,
+  model,
+  timeoutMs = 60000,
+  maxOutputTokens = 900,
+  toolChoice = 'auto',
+  reasoningEffort = process.env.AI_AGENT_REASONING_EFFORT || 'low'
+}) {
+  const provider = resolveProviderConfig({ model });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const requestBody = { model: provider.model, messages, tools, tool_choice: toolChoice };
+  requestBody[provider.isOpenRouter ? 'max_tokens' : 'max_completion_tokens'] = maxOutputTokens;
+  if (provider.isOpenRouter && reasoningEffort) requestBody.reasoning = { effort: reasoningEffort, exclude: true };
+  try {
+    const res = await fetch(`${provider.baseUrl}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: providerHeaders(provider),
+      body: JSON.stringify(requestBody)
+    });
+    const raw = await res.text();
+    if (!res.ok) throw new Error(`OpenAI ${res.status}: ${raw.slice(0, 1000)}`);
+    const data = JSON.parse(raw);
+    const choice = data?.choices?.[0] || {};
+    const message = choice.message || {};
+    return {
+      content: extractAssistantText(data),
+      toolCalls: Array.isArray(message.tool_calls) ? message.tool_calls : [],
+      finishReason: choice.finish_reason || '',
+      usage: data.usage || null
+    };
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error(`OpenAI timeout after ${timeoutMs}ms`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 module.exports = {
   chatCompletion,
+  chatWithTools,
   resolveProviderConfig
 };

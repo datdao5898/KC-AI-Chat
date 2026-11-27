@@ -42,6 +42,7 @@ const {
 } = require('./conversationContext');
 const { structuredMessageSearchText, isMultiItemQuoteRequest } = require('./customerIntentParser');
 const { buildStaffStylePromptBlock } = require('./staffStyle');
+const { runAgent, agentMode, agentEligible, logShadow } = require('./agent');
 
 async function callOpenAI(prompt, timeoutMs) {
   const model = process.env.OPENAI_MODEL || 'gpt-5.4-mini';
@@ -3715,7 +3716,23 @@ function summaryLanguageInstruction(language = 'vi') {
 }
 
 async function generateReply(payload) {
-  const result = await generateReplyRaw(payload);
+  const mode = agentMode();
+  const eligible = mode !== 'off' && agentEligible(payload);
+  let result = null;
+  if (mode === 'on' && eligible) {
+    try {
+      result = await runAgent(payload);
+    } catch (e) {
+      console.error('Agent reply error, using the old flow:', e.message);
+    }
+  }
+  if (!result) result = await generateReplyRaw(payload);
+  if (mode === 'shadow' && eligible) {
+    // Runs beside the old flow and only logs; the customer gets the old reply.
+    runAgent(payload)
+      .then(agent => logShadow({ userText: payload.userText, sourceKey: payload.sourceKey, oldSource: result.aiSource, oldReply: result.reply, agentReply: agent.reply, handoff: agent.handoff || null, trace: agent.agentTrace }))
+      .catch(e => logShadow({ userText: payload.userText, sourceKey: payload.sourceKey, oldSource: result.aiSource, oldReply: result.reply, agentError: e.message }));
+  }
   const customerBrand = resolveCustomerBrand(payload);
   const orderHandoff = result.handoff?.needed ? null : orderSupportHandoff(payload.userText);
   return {
