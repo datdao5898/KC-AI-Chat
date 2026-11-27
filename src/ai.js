@@ -9,6 +9,7 @@ const {
   findProductsByExactPrice,
   loadProducts,
   stockStatus,
+  stockStatusText,
   loadTextFile,
   extractProductPageUrls,
   parsePriceNumber,
@@ -356,6 +357,117 @@ ${languageRule}`;
   } catch (e) {
     console.error('Clarification reply error:', e.message);
     return { ...base, reply: fallback, aiUsed: 0, aiError: true, aiErrorMessage: e.message, aiSource: fallbackSource };
+  }
+}
+
+// Product lists and "not in catalog" replies used to be fixed templates. The code still finds
+// the products; the model only picks and presents them (or says the item was not found), so
+// the reply follows the customer's actual need. Any invented link falls back to the template.
+// AI_COMPOSE_RULE_REPLIES=false restores the templates.
+function composeRuleRepliesEnabled() {
+  return process.env.AI_COMPOSE_RULE_REPLIES !== 'false';
+}
+
+function productEvidenceLine(product = {}, index = 1) {
+  const name = product.name || product.title || product.sku || `Sản phẩm ${index}`;
+  const price = formatPrice(product._price || product.price || product.compare_at_price || product.gia || '');
+  const url = product.url || product.link || product.product_url || '';
+  const brand = product.vendor || product.brand || '';
+  const about = String(product.ai_summary || product.description || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+  return [
+    `${index}. ${name}`,
+    brand ? `Hãng: ${brand}` : '',
+    `Giá: ${price}`,
+    `Tình trạng hàng: ${stockStatusText(product)}`,
+    url ? `Link: ${url}` : '',
+    about ? `Mô tả: ${about}` : ''
+  ].filter(Boolean).join(' | ');
+}
+
+async function composeProductListReply({
+  kind = 'list',
+  userText,
+  history,
+  products = [],
+  lang = 'vi',
+  sourceKey,
+  customerBrand,
+  contactInstruction = '',
+  category = '',
+  excludedBrand = '',
+  intent = '',
+  channel = '',
+  base = {},
+  fallback,
+  fallbackSource
+}) {
+  const shown = (products || []).slice(0, 6);
+  // The template lists the first 3; "already recommended" must only hold what the reply showed.
+  const fallbackResult = { ...base, ragProducts: shown.slice(0, 3), reply: fallback, aiUsed: 0, aiError: false, aiSource: fallbackSource };
+  if (!composeRuleRepliesEnabled()) return fallbackResult;
+  const historyText = (history || []).slice(-8).map(m => `[${m.sender_type === 'customer' ? 'Khách hàng' : customerBrand}]: ${m.text}`).join('\n');
+  const languageRule = lang === 'en'
+    ? 'Reply in English only.'
+    : lang === 'zh' ? 'Reply in Simplified Chinese only.' : 'Trả lời bằng tiếng Việt.';
+  const task = kind === 'no_match'
+    ? [
+        'Hệ thống đã tìm trong catalog hiện tại nhưng KHÔNG thấy sản phẩm/model khách hỏi.',
+        'Việc cần làm: trả lời 1-2 câu ngắn. Nói thật là hiện chưa thấy sản phẩm đó (gọi đúng tên khách nhắc) trong danh mục của shop. Không gợi ý sản phẩm khác, không nêu giá, không gửi link.',
+        `Mời khách gửi link, hình hoặc model chính xác để kiểm tra, và nói nhân viên ${customerBrand} sẽ kiểm tra lại giúp. Chỉ nhắc chuyện nhân viên một lần.`
+      ].join('\n')
+    : [
+        category ? `Khách đang tìm nhóm sản phẩm: ${categoryLabel(category)}.` : '',
+        excludedBrand ? `Khách KHÔNG muốn hãng ${excludedBrand}; tuyệt đối không giới thiệu sản phẩm của hãng này.` : '',
+        kind === 'alternative' ? 'Khách muốn xem lựa chọn khác với mẫu đã nhắc trước đó.' : '',
+        'Việc cần làm: từ danh sách sản phẩm bên dưới, chọn 2-3 mẫu khớp nhất với nhu cầu khách (loại sản phẩm, thiết bị đang dùng, mục đích, ngân sách nếu có).',
+        'Bỏ mẫu không đúng loại khách hỏi (ví dụ đầu bi, tay cầm, phụ kiện khi khách hỏi chân máy) và mẫu trùng nhau. Nếu không mẫu nào thật sự phù hợp thì nói ngắn gọn và hỏi thêm nhu cầu.',
+        'Mỗi mẫu một dòng: tên ngắn gọn, giá, tình trạng hàng, link; có thể thêm nửa câu vì sao hợp với khách nếu mô tả có nói.',
+        'Sau danh sách, hỏi một câu ngắn để tư vấn sát hơn.'
+      ].filter(Boolean).join('\n');
+
+  const prompt = `Bạn là nhân viên tư vấn của ${customerBrand}. ${storeIntroPromptLine(sourceKey)} Trả lời ngắn gọn, tự nhiên như người thật đang chat với khách.
+
+${buildContactPromptBlock(sourceKey)}
+
+Thông tin liên hệ của khách: ${contactInstruction}
+
+Lịch sử gần đây:
+${historyText}
+
+Tin nhắn mới nhất của khách: ${userText}
+
+${task}
+
+${shown.length ? `Sản phẩm tìm được trong catalog (nguồn duy nhất được dùng):\n${shown.map((p, i) => productEvidenceLine(p, i + 1)).join('\n')}` : ''}
+
+Quy tắc:
+- Chỉ nêu sản phẩm có trong danh sách trên; tên, giá, link chép đúng. Không tự thêm sản phẩm, giá, khuyến mãi, thông số hay chính sách.
+- Tình trạng hàng chỉ nói "còn hàng"/"hết hàng" (theo chi nhánh nếu dữ liệu có), không nói số lượng; "chưa rõ" thì không khẳng định còn hàng.
+- Xưng "em", gọi khách là "anh/chị", mở đầu bằng "Dạ". Không xưng là AI, bot hay trợ lý ảo.
+${buildStaffStylePromptBlock({ userText, intent, channel, lang })}
+${languageRule}`;
+
+  try {
+    const rawReply = await callOpenAI(applyCustomerBranding(prompt, customerBrand, shown), Number(process.env.AI_TIMEOUT_MS || 45000));
+    const sanitized = sanitizeProviderReply(rawReply, '');
+    const badUrl = kind === 'no_match' ? /https?:\/\//i.test(sanitized) : hasUnapprovedProductUrl(sanitized, shown);
+    if (!sanitized || badUrl) return { ...fallbackResult, aiUsed: 1 };
+    const replyNorm = normalize(sanitized);
+    const mentioned = shown.filter(p => {
+      const url = String(p.url || p.link || p.product_url || '').replace(/\/+$/, '');
+      return (url && sanitized.includes(url)) || (p.sku && replyNorm.includes(normalize(p.sku)));
+    });
+    return {
+      ...base,
+      ragProducts: mentioned.length ? mentioned : shown.slice(0, 3),
+      reply: sanitized,
+      aiUsed: 1,
+      aiError: false,
+      aiSource: kind === 'no_match' ? 'provider_no_catalog_match' : 'provider_product_list'
+    };
+  } catch (e) {
+    console.error('Product list reply error:', e.message);
+    return { ...fallbackResult, aiError: true, aiErrorMessage: e.message };
   }
 }
 
@@ -3272,15 +3384,16 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
     && !guidanceQuestion
     && !policyQuestion
   ) {
-    return {
-      reply: buildAlternativeProductsReply(products, messageLanguage, customerBrand),
-      aiUsed: 0,
-      aiError: false,
-      aiSource: 'rule_alternative_products',
-      searchQuery,
-      ragProducts: products.slice(0, 3),
-      conversationContext: resolvedConversationContext
-    };
+    return composeProductListReply({
+      kind: 'alternative',
+      userText, history, products, lang: messageLanguage, sourceKey, customerBrand, intent, channel,
+      contactInstruction: existingContactInstruction,
+      category: resolvedConversationContext.requested_category,
+      excludedBrand,
+      base: { searchQuery, ragProducts: products.slice(0, 6), conversationContext: resolvedConversationContext },
+      fallback: buildAlternativeProductsReply(products, messageLanguage, customerBrand),
+      fallbackSource: 'rule_alternative_products'
+    });
   }
   const budgetProductReply = (!guidanceQuestion && !policyQuestion && ['buy', 'price', 'product_search', 'order'].includes(intent))
     ? buildBudgetProductReply(userText, products, scopeBrand, customerPhone)
@@ -3343,20 +3456,16 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
     && !policyQuestion
     && !opinionQuestion
   ) {
-    return {
-      reply: buildCategoryProductsReply(
-        products,
-        resolvedConversationContext.requested_category,
-        messageLanguage,
-        customerBrand
-      ),
-      aiUsed: 0,
-      aiError: false,
-      aiSource: 'rule_need_category_products',
-      searchQuery,
-      ragProducts: products.slice(0, 3),
-      conversationContext: resolvedConversationContext
-    };
+    return composeProductListReply({
+      kind: 'list',
+      userText, history, products, lang: messageLanguage, sourceKey, customerBrand, intent, channel,
+      contactInstruction: existingContactInstruction,
+      category: resolvedConversationContext.requested_category,
+      excludedBrand,
+      base: { searchQuery, ragProducts: products.slice(0, 6), conversationContext: resolvedConversationContext },
+      fallback: buildCategoryProductsReply(products, resolvedConversationContext.requested_category, messageLanguage, customerBrand),
+      fallbackSource: 'rule_need_category_products'
+    });
   }
   if (
     resolvedConversationContext.requested_category
@@ -3381,15 +3490,14 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
     };
   }
   if (!products.length && hasSpecificProductQuery(userText, intent) && !guidanceQuestion && !policyQuestion) {
-    return {
-      reply: buildNoCatalogMatchReply(userText, messageLanguage, scopeBrand),
-      aiUsed: 0,
-      aiError: false,
-      aiSource: 'rule_no_catalog_match',
-      searchQuery,
-      ragProducts: [],
-      conversationContext: resolvedConversationContext
-    };
+    return composeProductListReply({
+      kind: 'no_match',
+      userText, history, products: [], lang: messageLanguage, sourceKey, customerBrand, intent, channel,
+      contactInstruction: existingContactInstruction,
+      base: { searchQuery, ragProducts: [], conversationContext: resolvedConversationContext },
+      fallback: buildNoCatalogMatchReply(userText, messageLanguage, scopeBrand),
+      fallbackSource: 'rule_no_catalog_match'
+    });
   }
   const availabilityReply = policyQuestion ? null : buildAvailabilityReply(userText, products);
   if (availabilityReply) {
@@ -3404,15 +3512,16 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
     };
   }
   if (scopeBrand && products.length && ['buy', 'price', 'product_search', 'order'].includes(intent) && !guidanceQuestion && !policyQuestion) {
-    return {
-      reply: buildScopedProductsReply(products, userText, scopeBrand),
-      aiUsed: 0,
-      aiError: false,
-      aiSource: 'rule_scoped_products',
-      searchQuery,
-      ragProducts: products.slice(0, 3),
-      conversationContext: resolvedConversationContext
-    };
+    return composeProductListReply({
+      kind: 'list',
+      userText, history, products, lang: messageLanguage, sourceKey, customerBrand, intent, channel,
+      contactInstruction: existingContactInstruction,
+      category: resolvedConversationContext.requested_category,
+      excludedBrand,
+      base: { searchQuery, ragProducts: products.slice(0, 6), conversationContext: resolvedConversationContext },
+      fallback: buildScopedProductsReply(products, userText, scopeBrand),
+      fallbackSource: 'rule_scoped_products'
+    });
   }
   const historyText = (history || []).slice(-8).map(m => `[${m.sender_type === 'customer' ? 'Khách hàng' : 'KingCom'}]: ${m.text}`).join('\n');
   const languageInstruction = messageLanguage === 'en'

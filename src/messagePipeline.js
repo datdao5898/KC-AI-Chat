@@ -62,6 +62,7 @@ function isGenericConsultationRequest(text, intent) {
 function isUnresolvedReplySource(aiSource = '') {
   const source = String(aiSource || '').trim();
   return source === 'rule_no_catalog_match'
+    || source === 'provider_no_catalog_match'
     || source === 'fallback'
     || source === 'fallback_product_specs'
     || source === 'guardrail_fallback'
