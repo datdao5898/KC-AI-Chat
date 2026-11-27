@@ -39,3 +39,6 @@ Thumbs.db
 data/sources/**/products.synced.csv
 data/sources/**/products.synced.csv.tmp
 data/sources/**/catalog_sync.json
+
+# Vi du van phong nhan vien (trich tu hoi thoai khach, chi luu tren server)
+data/staff-style-*.json

@@ -40,6 +40,7 @@ const {
   findExplicitProduct
 } = require('./conversationContext');
 const { structuredMessageSearchText, isMultiItemQuoteRequest } = require('./customerIntentParser');
+const { buildStaffStylePromptBlock } = require('./staffStyle');
 
 async function callOpenAI(prompt, timeoutMs) {
   const model = process.env.OPENAI_MODEL || 'gpt-5.4-mini';
@@ -256,6 +257,7 @@ Quy tắc:
 - Chỉ nêu giá, sản phẩm, link và chính sách có trong "Dữ liệu tham khảo", không tự tạo thông tin. Thiếu dữ liệu thì nói nhân viên ${customerBrand} sẽ kiểm tra.
 - Địa chỉ và hotline của cửa hàng chỉ dùng đúng phần thông tin liên hệ cửa hàng ở trên.
 
+${buildStaffStylePromptBlock({ userText, intent: 'customer_info', lang })}
 ${languageRule}`;
 
   try {
@@ -333,6 +335,7 @@ Việc cần làm:
 - Không tự tạo sản phẩm, giá, link hay chính sách ngoài dữ liệu ở trên.
 - Xưng "em", gọi khách là "anh/chị", mở đầu bằng "Dạ". Không xưng là AI, bot hay trợ lý ảo.
 
+${buildStaffStylePromptBlock({ userText, intent: 'product_search', lang })}
 ${languageRule}`;
 
   const base = {
@@ -2995,7 +2998,8 @@ Quy tắc giọng nói:
 
 ${intent === 'greeting'
           ? 'Chào lại khách ngắn gọn, hỏi khách cần hỗ trợ gì. KHÔNG liệt kê sản phẩm, KHÔNG gợi ý sản phẩm cụ thể.'
-          : 'Ghi nhận yêu cầu. Hỏi khách để lại số điện thoại để nhân viên liên hệ. KHÔNG liệt kê sản phẩm.'}`;
+          : 'Ghi nhận yêu cầu. Hỏi khách để lại số điện thoại để nhân viên liên hệ. KHÔNG liệt kê sản phẩm.'}
+${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage })}`;
 
     try {
       const rawReply = await callOpenAI(
@@ -3480,7 +3484,8 @@ Quy tắc:
 - Nếu có phạm vi fanpage, chỉ giới thiệu các sản phẩm thuộc phạm vi đó.
 - Nếu khách muốn mua, chốt đơn hoặc gặp người thật, hãy ghi nhận thông tin và chuyển ngay cho nhân viên hỗ trợ.
 - Địa chỉ, hotline, số điện thoại cửa hàng: chỉ dùng đúng phần "Thông tin liên hệ cửa hàng" ở trên, không tự tạo số hay địa chỉ khác.
-- Quy tắc liên hệ: ${existingContactInstruction}`;
+- Quy tắc liên hệ: ${existingContactInstruction}
+${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage })}`;
 
   try {
     const finalLanguageRule = messageLanguage === 'en'
