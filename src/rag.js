@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { sapoStockStatus } = require('./sapoStock');
 const path = require('path');
 const {
   DATA_DIR,
@@ -307,6 +308,9 @@ function quantityStatus(value) {
 }
 
 function stockStatus(product = {}) {
+  // Ton Sapo theo chi nhanh (app dong bo, ~30 phut) uu tien hon ton tren website.
+  const sapo = sapoStockStatus(product);
+  if (sapo) return sapo;
   const availability = normalize(product.availability || '').replace(/\s+/g, '_');
   const total = quantityStatus(product.stock_total || product.inventory_quantity || product.stock);
   let status = '';
