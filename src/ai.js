@@ -44,8 +44,8 @@ const { structuredMessageSearchText, isMultiItemQuoteRequest } = require('./cust
 const { buildStaffStylePromptBlock } = require('./staffStyle');
 const { runAgent, agentMode, agentEligible, logShadow } = require('./agent');
 
-async function callOpenAI(prompt, timeoutMs) {
-  const model = process.env.OPENAI_MODEL || 'gpt-5.4-mini';
+async function callOpenAI(prompt, timeoutMs, modelOverride) {
+  const model = modelOverride || process.env.OPENAI_MODEL || 'gpt-5.4-mini';
   const maxOutputTokens = Number(process.env.OPENAI_MAX_OUTPUT_TOKENS || 700);
   const formattedPrompt = `${prompt}
 
@@ -3761,7 +3761,11 @@ ${compact}`;
 
   try {
     const localizedPrompt = prompt.replace(/^.*?\r?\n\r?\n/s, `${summaryLanguageInstruction(language)}\n\n`);
-    const summary = await callOpenAI(localizedPrompt, Number(process.env.SUMMARY_TIMEOUT_MS || 30000));
+    const summary = await callOpenAI(
+      localizedPrompt,
+      Number(process.env.SUMMARY_TIMEOUT_MS || 30000),
+      process.env.SUMMARY_MODEL || undefined
+    );
     return summary.slice(0, 2000);
   } catch (e) {
     console.error('OpenAI summary error:', e.message);
