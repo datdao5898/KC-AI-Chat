@@ -271,7 +271,9 @@ test('store hours questions skip product retrieval and clarifying questions', as
     'thời gian làm việc của shop',
     'lịch làm việc bên mình thế nào',
     'shop làm việc đến mấy giờ',
-    'chủ nhật có làm việc không'
+    'chủ nhật có làm việc không',
+    'Nay CN shop có bán hàng hông shop ơi?',
+    'thứ 7 shop có mở không'
   ]) {
     // The intent classifier sometimes labels these as product questions; that must not matter.
     for (const intent of ['general', 'product_specs', 'price']) {
@@ -290,7 +292,7 @@ test('store hours questions skip product retrieval and clarifying questions', as
 });
 
 test('how long a device runs is still a product question, not store hours', () => {
-  for (const userText of ['thời gian làm việc của pin bao lâu', 'đèn làm việc liên tục mấy giờ']) {
+  for (const userText of ['thời gian làm việc của pin bao lâu', 'đèn làm việc liên tục mấy giờ', 'shop có bán mic này không']) {
     assert.equal(isCommercialPolicyQuestion(userText, 'general'), false, userText);
   }
   assert.equal(isCommercialPolicyQuestion('thời gian làm việc', 'general'), true);

@@ -2038,11 +2038,15 @@ const STORE_HOURS_QUESTION = /\b(mo cua|dong cua|gio lam viec|nghi trua|(opening
 // "thời gian làm việc" / "lịch làm việc" / "làm việc đến mấy giờ" ask about the shop's hours,
 // but "thời gian làm việc của pin/đèn" asks how long a device runs, which is a product question.
 const STORE_WORK_SCHEDULE_QUESTION = /\b(thoi gian lam viec|lich lam viec|lam viec (tu |den )?may gio|(thu \d|thu bay|chu nhat|ngay le|le tet|cuoi tuan)\b.*\blam viec)\b/;
+// "Nay CN shop có bán hàng hông" / "thứ 7 có mở không" ask whether the shop is open that day,
+// not whether it sells a product.
+const STORE_DAY_OPEN_QUESTION = /\b(cn|chu nhat|thu bay|t7|cuoi tuan|ngay le|le tet)\b.*\b(ban hang|mo|lam|nghi|off)\b|\b(shop|cua hang)\b.*\b(con|co) mo (khong|ko|hong|hok|ban)\b/;
 const DEVICE_RUNTIME_WORDS = /\b(pin|battery|sac|den (led|flash|video|quay|chieu|nay|do)|mic|micro|camera|tripod|gimbal|man hinh|san pham|lien tuc)\b/;
 
 function isStoreHoursQuestion(normalizedText) {
   return STORE_HOURS_QUESTION.test(normalizedText)
-    || (STORE_WORK_SCHEDULE_QUESTION.test(normalizedText) && !DEVICE_RUNTIME_WORDS.test(normalizedText));
+    || ((STORE_WORK_SCHEDULE_QUESTION.test(normalizedText) || STORE_DAY_OPEN_QUESTION.test(normalizedText))
+      && !DEVICE_RUNTIME_WORDS.test(normalizedText));
 }
 
 // Also covers store hours: not a product question, so the model answers from the FAQ
