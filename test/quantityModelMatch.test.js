@@ -92,3 +92,15 @@ test('general specs list the description\'s spec table, never a cut-off descript
   const prose = { name: 'Nanlite FS-300B', description: 'Nanlite FS-300B Đèn studio thiết kế bóng đèn AC hai màu đẳng cấp cao, cung cấp tính linh hoạt.\nĐầu ra ánh sáng tuyệt vời cho mức giá hợp lý\n- Với mức giá này đèn rất sáng.' };
   assert.equal(buildProductSpecsEvidenceReply([prose], 'thông số', 'vi'), null);
 });
+
+test('a spec table flattened to one row per line is listed row by row', () => {
+  // Same layout as BOYALINK 3 on kingcom.com.vn.
+  const product = {
+    name: 'Micro Không Dây BOYALINK 3',
+    description: 'Giới thiệu.\nThông số kỹ thuật\nThông số Chi tiết\nKết nối Không dây 2.4GHz\nChất lượng thu 48kHz / 24bit\nKhoảng cách 300m (không vật cản)\nBảo hành 24 tháng\nBộ sản phẩm gồm\n- 2 micro (bộ phát)'
+  };
+  const reply = buildProductSpecsEvidenceReply([product], 'thông số', 'vi');
+  assert.match(reply, /- Kết nối Không dây 2\.4GHz\n/);
+  assert.match(reply, /- Bảo hành 24 tháng/);
+  assert.doesNotMatch(reply, /Bộ sản phẩm|2 micro|: $/m);
+});

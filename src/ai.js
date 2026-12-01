@@ -1429,6 +1429,17 @@ function extractCatalogSpecTable(product = {}, max = 8) {
   for (const heading of headings) {
     const section = text.slice(heading.index + heading[0].length, heading.index + 2500);
     const lines = section.split('\n').slice(1).map(cleanCell).filter(Boolean);
+    // A table flattened to one row per line under a "Thông số Chi tiết" header
+    // ("Kết nối Không dây 2.4GHz"): label and value cannot be split, so keep each row whole.
+    if (/^thông số\s+chi tiết$/i.test(lines[0] || '')) {
+      const rows = [];
+      for (const line of lines.slice(1)) {
+        if (SPEC_TABLE_END.test(line) || /^[–•-]/.test(line) || line.length > 80) break;
+        rows.push({ label: line, value: '' });
+        if (rows.length >= max) break;
+      }
+      if (rows.length >= 3) return rows;
+    }
     let i = 0;
     while (i < lines.length && SPEC_TABLE_HEADER.test(lines[i])) i++;
     const pairs = [];
@@ -1603,15 +1614,15 @@ function buildProductSpecsEvidenceReply(products, userText, lang = 'vi') {
 
   const url = product.url || product.link || product.product_url || '';
   if (lang === 'en') {
-    const rows = facts.map(fact => `- ${fact.label}: ${fact.value}`).join('\n');
+    const rows = facts.map(fact => (fact.value ? `- ${fact.label}: ${fact.value}` : `- ${fact.label}`)).join('\n');
     return `I found these details in the catalog for ${name}:\n\n${rows}${url ? `\n\nProduct link: ${url}` : ''}`;
   }
   if (lang === 'zh') {
-    const rows = facts.map(fact => `- ${fact.label}: ${fact.value}`).join('\n');
+    const rows = facts.map(fact => (fact.value ? `- ${fact.label}: ${fact.value}` : `- ${fact.label}`)).join('\n');
     return `${name} \u7684\u76ee\u5f55\u4fe1\u606f\uff1a\n\n${rows}${url ? `\n\n\u4ea7\u54c1\u94fe\u63a5: ${url}` : ''}`;
   }
 
-  const rows = facts.map(fact => `- ${fact.label}: ${fact.value}`).join('\n');
+  const rows = facts.map(fact => (fact.value ? `- ${fact.label}: ${fact.value}` : `- ${fact.label}`)).join('\n');
   return `D\u1ea1, trong catalog c\u1ee7a ${name} c\u00f3 c\u00e1c th\u00f4ng tin sau:\n\n${rows}${url ? `\n\nLink s\u1ea3n ph\u1ea9m: ${url}` : ''}`;
 }
 
