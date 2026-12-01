@@ -2342,7 +2342,31 @@ function shouldUseCurrentProductForAvailability(userText, conversationContext = 
   return newWords.length === 0;
 }
 
+// "NANLITE FS-300B" from the photo analysis, or '' when the photo named no model.
+function imageProductName(userText = '') {
+  const raw = String(userText || '');
+  if (!/\[Internal image analysis:/i.test(raw)) return '';
+  const imageBrand = ((raw.match(/\bBrand:\s*([^.\]\n]+)/i) || [])[1] || '').trim();
+  const imageModel = ((raw.match(/\bModel:\s*([^\]\n]+?)(?:\.\s|\.?\]|\n|$)/i) || [])[1] || '').trim();
+  const unknown = /^(unknown|n\/a|none|khong ro|không rõ)$/i;
+  if (!imageModel || unknown.test(imageModel)) return '';
+  return imageBrand && !unknown.test(imageBrand) && !normalize(imageModel).includes(normalize(imageBrand))
+    ? `${imageBrand} ${imageModel}`
+    : imageModel;
+}
+
+// For a product photo, search by the brand and model it shows plus the customer's own words.
+// The rest of the analysis (visible text such as "Ngàm Bowens Mount", "300W") reads as other
+// product types to the search and hid the photographed product.
 function buildSearchQuery(userText, history, customer, conversationContext = {}) {
+  const imageProduct = imageProductName(userText);
+  if (imageProduct) {
+    return `${imageProduct} ${stripInternalAnalysis(userText)}`.trim();
+  }
+  return buildTextSearchQuery(userText, history, customer, conversationContext);
+}
+
+function buildTextSearchQuery(userText, history, customer, conversationContext = {}) {
   const currentWords = queryWords(userText);
   const expandedTerms = expandMultilingualSearchTerms(userText);
   const priorHistory = historyBeforeCurrentMessage(history, userText);
@@ -2683,15 +2707,8 @@ function hasSpecificProductQuery(userText, intent) {
 
 function productQueryLabel(userText) {
   // A product photo names the product better than the words of the message ("NANLITE FS-300B").
-  const raw = String(userText || '');
-  const imageBrand = ((raw.match(/\bBrand:\s*([^.\]\n]+)/i) || [])[1] || '').trim();
-  const imageModel = ((raw.match(/\bModel:\s*([^\]\n]+?)(?:\.\s|\.?\]|\n|$)/i) || [])[1] || '').trim();
-  const unknown = /^(unknown|n\/a|none|khong ro)$/i;
-  if (imageModel && !unknown.test(imageModel)) {
-    return imageBrand && !unknown.test(imageBrand) && !normalize(imageModel).includes(normalize(imageBrand))
-      ? `${imageBrand} ${imageModel}`
-      : imageModel;
-  }
+  const imageProduct = imageProductName(userText);
+  if (imageProduct) return imageProduct;
   const normalized = normalize(userText);
   const phraseLabels = [
     [/bop da bo/i, 'bóp da bò'],

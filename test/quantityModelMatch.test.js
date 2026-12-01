@@ -37,11 +37,19 @@ test('price for "OBSBOT Meet 2: 2c" quotes Meet 2', async () => {
   assert.doesNotMatch(result.reply, /Tail|SmallRig/i);
 });
 
-test('a photo of a model not in the catalog (FS-300B) gets no other light\'s specs', async () => {
+test('a photo of NANLITE FS-300B finds FS-300B (FN134), not Compac 68', async () => {
   const result = await generateReply({ ...ZALO, intent: 'product_specs', userText: FS300B_PHOTO });
-  assert.notEqual(result.aiSource, 'direct_catalog_product_specs');
+  assert.equal(result.ragProducts[0]?.sku, 'FN134');
+  assert.match(result.reply, /FS-300B/i);
   assert.doesNotMatch(result.reply, /Compac/i);
-  assert.equal((result.ragProducts || []).length, 0);
+});
+
+test('a photo of a model the shop does not carry gets no other light\'s specs', async () => {
+  const userText = FS300B_PHOTO.replace(/FS-300B/g, 'FS-999X');
+  const result = await generateReply({ ...ZALO, intent: 'product_specs', userText });
+  assert.notEqual(result.aiSource, 'direct_catalog_product_specs');
+  assert.doesNotMatch(result.reply, /Compac|FS-300/i);
+  assert.match(result.reply, /NANLITE FS-999X/i);
 });
 
 test('"mình còn mẫu này không" with a photo is not answered with the catalog description', async () => {
