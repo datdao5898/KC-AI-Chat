@@ -89,8 +89,36 @@ function buildDashboardUrl(conversationId) {
 
 const CHANNEL_LABELS = { facebook: 'Facebook', zalo: 'Zalo', haravan_website: 'Website', haravan: 'Website' };
 
-// One Lark message per customer message that did not already raise a staff alert,
-// so staff see every conversation, including the ones the AI answered.
+// "New message" pings are sent once per conversation: for its first message, and again
+// only when the customer comes back after NEW_MESSAGE_ALERT_QUIET_MINUTES (default 120)
+// without writing. Every message still restarts the quiet timer, so a long chat posts
+// once. Staff-support alerts (notifyStaff) are not affected. State is in memory, so a
+// restart can post each active conversation one more time.
+const lastNewMessageAt = new Map();
+
+function newMessageQuietMs() {
+  const minutes = Number(process.env.NEW_MESSAGE_ALERT_QUIET_MINUTES);
+  return (Number.isFinite(minutes) && minutes >= 0 ? minutes : 120) * 60 * 1000;
+}
+
+function shouldAnnounceNewMessage(conversationId, now = Date.now()) {
+  if (!conversationId) return true;
+  const key = String(conversationId);
+  const last = lastNewMessageAt.get(key);
+  lastNewMessageAt.set(key, now);
+  if (lastNewMessageAt.size > 5000) {
+    const cutoff = now - newMessageQuietMs();
+    for (const [id, at] of lastNewMessageAt) if (at < cutoff) lastNewMessageAt.delete(id);
+  }
+  return last === undefined || now - last >= newMessageQuietMs();
+}
+
+function resetNewMessageAlertState() {
+  lastNewMessageAt.clear();
+}
+
+// One Lark message when a conversation starts (or resumes after a quiet gap), so staff
+// see every conversation, including the ones the AI answered, without one ping per message.
 function formatNewMessageAlert({ channel, externalUserId, customer, text, status, reply, conversationId, sourceName, sourceKey }) {
   const name = String(customer?.name || '').trim();
   const phone = String(customer?.phone || '').trim();
@@ -140,6 +168,7 @@ Tip: check products/FAQ data, reply manually, or update knowledge if something i
 async function notifyNewMessage(payload) {
   if (process.env.LARK_ALERT_ENABLED === 'false') return { ok: true, skipped: 'lark_disabled' };
   if (process.env.NEW_MESSAGE_LARK_ALERT_ENABLED === 'false') return { ok: true, skipped: 'new_message_lark_disabled' };
+  if (!shouldAnnounceNewMessage(payload.conversationId)) return { ok: true, skipped: 'conversation_already_announced' };
 
   const message = formatNewMessageAlert(payload);
   fs.mkdirSync(path.dirname(ALERT_LOG), { recursive: true });
@@ -197,6 +226,8 @@ module.exports = {
   notifyNewMessage,
   formatAlert,
   formatNewMessageAlert,
+  shouldAnnounceNewMessage,
+  resetNewMessageAlertState,
   sendLarkMessage,
   buildDashboardUrl
 };

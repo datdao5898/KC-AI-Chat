@@ -67,3 +67,26 @@ test('new message alert omits the AI reply block when the AI stayed silent', () 
   const message = formatNewMessageAlert({ channel: 'facebook', externalUserId: 'u', text: 'hi', status: 'Staff hours', conversationId: 'c' });
   assert.doesNotMatch(message, /AI reply/);
 });
+
+test('new message ping is sent once per conversation until it goes quiet', () => {
+  const { shouldAnnounceNewMessage, resetNewMessageAlertState } = require('../src/staffAlert');
+  const previous = process.env.NEW_MESSAGE_ALERT_QUIET_MINUTES;
+  process.env.NEW_MESSAGE_ALERT_QUIET_MINUTES = '120';
+  resetNewMessageAlertState();
+  try {
+    const t0 = Date.parse('2026-12-01T08:00:00Z');
+    const min = 60 * 1000;
+    assert.equal(shouldAnnounceNewMessage('conv-a', t0), true);
+    assert.equal(shouldAnnounceNewMessage('conv-a', t0 + 5 * min), false);
+    assert.equal(shouldAnnounceNewMessage('conv-b', t0 + 6 * min), true);
+    // Messages keep the conversation "active": 100 min after the previous one is still quiet-free.
+    assert.equal(shouldAnnounceNewMessage('conv-a', t0 + 105 * min), false);
+    // Customer comes back after more than 2 hours of silence: ping again.
+    assert.equal(shouldAnnounceNewMessage('conv-a', t0 + 230 * min), true);
+    assert.equal(shouldAnnounceNewMessage(undefined, t0), true);
+  } finally {
+    resetNewMessageAlertState();
+    if (previous === undefined) delete process.env.NEW_MESSAGE_ALERT_QUIET_MINUTES;
+    else process.env.NEW_MESSAGE_ALERT_QUIET_MINUTES = previous;
+  }
+});
