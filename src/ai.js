@@ -1494,10 +1494,12 @@ function extractCatalogSpecFacts(product = {}, userText = '') {
   const all = generic;
 
   // A general "thông số" question gets the description's own specification table, in its
-  // own words. The phrase captures below read the accent-stripped text and came out as
-  // "Trọng lượng: chi 9g thu am chuan studio…"; without a table the model summarises instead.
+  // own words. The phrase captures below read the accent-stripped text; for a general
+  // question only their short measured values are kept ("1.5m"), since longer ones came out
+  // as "Trọng lượng: chi 9g thu am chuan studio…". Without either the model summarises.
   if (generic) {
-    return extractCatalogSpecTable(product).map(({ label, value }) => ({ label, value }));
+    const table = extractCatalogSpecTable(product);
+    if (table.length) return table.map(({ label, value }) => ({ label, value }));
   }
 
   if (all || wants.height || wants.dimensions) {
@@ -1529,7 +1531,10 @@ function extractCatalogSpecFacts(product = {}, userText = '') {
     addSpecFact(facts, '\u0110\u1ed9 ph\u00e2n gi\u1ea3i', captureSpecValue(specText, 'do phan giai', ['cam bien', 'ket noi', 'tuong thich', 'mua ngay']));
   }
 
-  return facts.map(({ label, value }) => ({ label, value })).slice(0, all ? 8 : 4);
+  const kept = generic
+    ? facts.filter(({ value }) => /\d/.test(value) && String(value).length <= 25)
+    : facts;
+  return kept.map(({ label, value }) => ({ label, value })).slice(0, all ? 8 : 4);
 }
 
 function compatibilityTargetFromText(text = '') {
@@ -1886,10 +1891,12 @@ function resolveOpinionProducts({
 function productComparisonHighlights(product = {}, userText = '') {
   const facts = extractCatalogSpecFacts(product, userText);
   if (facts.length) {
-    return facts.slice(0, 3).map(fact => `${fact.label}: ${fact.value}`).join('; ');
+    // Rows of a flattened spec table carry label and value together ("Kết nối Không dây 2.4GHz").
+    return facts.slice(0, 3).map(fact => (fact.value ? `${fact.label}: ${fact.value}` : fact.label)).join('; ');
   }
-  const description = productSpecText(product).replace(/\s+/g, ' ').trim();
-  return description ? description.slice(0, 220) : '';
+  // No specification table: the first 220 characters of the description were pasted here,
+  // cut mid-word ("khả năng cắm là c"). Leave it out instead.
+  return '';
 }
 
 function subjectiveNeedHint(userText = '') {
@@ -1916,6 +1923,9 @@ function buildComparisonReply(products, userText, lang = 'vi', customerBrand = '
       highlights
     };
   });
+  // A comparison without catalog specs for both products is only two prices; the model
+  // compares them from the descriptions instead.
+  if (rows.some(row => !row.highlights)) return null;
 
   const formatRow = (row, index) => {
     const lines = [

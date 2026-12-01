@@ -120,3 +120,10 @@ test('specs for "fifine bm88" (a mic arm) are not blocked as off-category for a 
   const result = validateAiReply({ userText: 'cho mình xin thông số fifine bm88', history: [], reply, ragProducts: [product] });
   assert.equal(result.ok, true, result.reason);
 });
+
+test('comparison highlights never print a spec row as "label: " with an empty value', async () => {
+  const result = await generateReply({ ...ZALO, intent: 'buy', userText: 'nên mua boya mini 2 hay boyalink 3 để quay vlog' });
+  // No "Kết nối Không dây 2.4GHz: ;" and no description cut off mid-word.
+  assert.doesNotMatch(result.reply, /\S:\s*;/);
+  assert.doesNotMatch(result.reply, /Thông số nổi bật: .{150,}/);
+});
