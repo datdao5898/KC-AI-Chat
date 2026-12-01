@@ -554,6 +554,20 @@ function spacingVariantPhrases(text) {
   return phrases;
 }
 
+// One to four neighbouring name words written together ("boyalink", "boyalink3", "tiny3lite").
+// Matching whole words keeps "ban micro" from matching letters inside unrelated words.
+function nameTokenJoins(tokens = []) {
+  const joins = new Set();
+  for (let i = 0; i < tokens.length; i++) {
+    let joined = '';
+    for (let size = 0; size < 4 && i + size < tokens.length; size++) {
+      joined += tokens[i + size].replace(/-/g, '');
+      if (joined.length >= 6) joins.add(joined);
+    }
+  }
+  return joins;
+}
+
 function tokenSet(text) {
   return new Set(String(text || '').split(/\s+/).filter(Boolean));
 }
@@ -593,6 +607,7 @@ function productIndex(p) {
     nameWords: new Set(nameTokens),
     models: new Set([...models.hard, ...models.soft]),
     compact: `${name} ${sku}`.replace(/[\s-]+/g, ''),
+    nameJoins: nameTokenJoins(nameTokens),
     accessoryProduct: nameTokens.some(word => ACCESSORY_WORDS.has(word)),
     isLight: isTrueLightProduct(productShape),
     isLens: isTrueLensProduct(productShape),
@@ -681,7 +696,7 @@ function searchProducts(query, topK = 8, options = {}) {
     // "BOYA Link 3" vs "BOYALINK 3", "Smallrig" vs "Small Rig": words that only match the name
     // when the spacing is ignored still count as name matches.
     const spacingMatched = spacingPhrases
-      .filter(({ spaced, joined }) => idx.compact.includes(joined) && !` ${name} `.includes(` ${spaced} `))
+      .filter(({ spaced, joined }) => idx.nameJoins.has(joined) && !` ${name} `.includes(` ${spaced} `))
       .slice(0, 2);
     const spacingWords = new Set(spacingMatched.flatMap(({ spaced }) => spaced.split(' ')));
     const significantNameMatches = significantWords.filter(w => idx.nameWords.has(w) || spacingWords.has(w));
