@@ -1,4 +1,4 @@
-const { normalize, parsePriceNumber, matchesRequiredCategory } = require('./rag');
+const { normalize, parsePriceNumber, matchesRequiredCategory, modelCodes } = require('./rag');
 const { matchingCategories } = require('./taxonomy');
 
 function norm(text) {
@@ -256,7 +256,17 @@ function validateAiReply({
   const productsInReply = (ragProducts || []).filter(product => productAppearsInReply(reply, product));
   const candidateProducts = productsInReply.length ? productsInReply : (ragProducts || []);
 
-  if (!multiItemQuote && categories.length && candidateProducts.length) {
+  // The category is guessed from words like a brand ("fifine" -> microphone). When the
+  // customer typed the model code (BM88) and the reply is about that very product (a mic
+  // arm), the guess is wrong, not the reply.
+  const namedCodes = modelCodes(userText).hard;
+  const replyIsNamedModel = namedCodes.length > 0 && candidateProducts.length > 0
+    && candidateProducts.every(product => {
+      const compact = norm(`${product.name || product.title || ''} ${product.sku || ''}`).replace(/[\s-]+/g, '');
+      return namedCodes.some(code => compact.includes(code));
+    });
+
+  if (!multiItemQuote && categories.length && candidateProducts.length && !replyIsNamedModel) {
     const matching = candidateProducts.filter(product => categories.some(category => productMatchesCategory(product, category)));
     if (!matching.length || (productsInReply.length && productsInReply.some(product => !categories.some(category => productMatchesCategory(product, category))))) {
       return validationFailure('Câu trả lời có sản phẩm lệch nhóm khách hỏi', safeOptions);

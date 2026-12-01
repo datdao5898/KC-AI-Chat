@@ -111,3 +111,12 @@ test('a photo naming "BOYA Link 3" is answered for BOYALINK 3, not asked again',
   assert.notEqual(result.aiSource, 'rule_context_clarification');
   assert.match(result.ragProducts[0]?.name || '', /BOYALINK 3/i);
 });
+
+test('specs for "fifine bm88" (a mic arm) are not blocked as off-category for a mic brand', () => {
+  const { validateAiReply } = require('../src/replyValidator');
+  const product = searchProducts('fifine bm88', 1, { sourceKey: 'website/kingcom' })[0];
+  assert.equal(product?.sku, 'FETA3');
+  const reply = `Dạ, trong catalog của ${product.name} có các thông tin sau:\n\n- Tải trọng tối đa: 1,5kg\n\nLink sản phẩm: ${product.url}`;
+  const result = validateAiReply({ userText: 'cho mình xin thông số fifine bm88', history: [], reply, ragProducts: [product] });
+  assert.equal(result.ok, true, result.reason);
+});
