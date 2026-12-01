@@ -1410,7 +1410,7 @@ function extractCatalogSpecTable(product = {}, max = 8) {
   const collect = pairs => {
     const rows = [];
     for (const [rawLabel, rawValue] of pairs) {
-      const label = cleanCell(rawLabel).replace(/^[\u2013\u2022*-]\s*/, '');
+      const label = cleanCell(rawLabel).replace(/^[\u2013\u2022*-]\s*/, '').replace(/^\d{1,2}[.)]\s*/, '');
       const value = cleanCell(rawValue);
       if (label.length < 2 || label.length > 40 || !value || value.length > 80 || /^[\u2013\u2022-]/.test(value)) continue;
       if (SPEC_TABLE_HEADER.test(label) || rows.some(row => row.label.toLowerCase() === label.toLowerCase())) continue;
@@ -1420,7 +1420,9 @@ function extractCatalogSpecTable(product = {}, max = 8) {
     return rows;
   };
 
-  const colonPairs = part => [...part.matchAll(/(?:^|\n|[\u2013\u2022]\s*|\s-\s)([^\n:\u2013\u2022]{2,40}):[ \t]*([^\n\u2013\u2022]{1,80})/g)]
+  // The value must end where its line or list item ends: a longer sentence is description,
+  // and cutting it at 80 characters left it mid-word.
+  const colonPairs = part => [...part.matchAll(/(?:^|\n|[\u2013\u2022]\s*|\s-\s)([^\n:\u2013\u2022]{2,40}):[ \t]*([^\n\u2013\u2022]{1,80}?)[ \t]*(?=\n|$|[\u2013\u2022]|\s-\s)/g)]
     .map(match => [match[1], match[2]]);
 
   // The part under a "Thông số kỹ thuật" heading comes first: other "Label: text" lists in
