@@ -1087,6 +1087,27 @@ function buildPreviousAdviceCorrectionReply(userText, products, scopeBrand = '')
   return 'Dạ em xin lỗi anh/chị, lúc nãy em có thể đã kiểm tra chưa khớp đúng catalog. Em đã chuyển thông tin cho nhân viên KingCom kiểm tra lại để hỗ trợ chính xác hơn ạ.';
 }
 
+// "hết hàng ở cả chi nhánh HCM và Hà Nội" / "HCM còn hàng, Hà Nội hết hàng", from the Sapo stock.
+function branchStockSentence(product = {}) {
+  const { status, hcm, hn } = stockStatus(product);
+  const label = value => (value === 'in_stock' ? 'còn hàng' : value === 'out_of_stock' ? 'hết hàng' : '');
+  if (label(hcm) && label(hn)) {
+    return hcm === hn
+      ? `${label(hcm)} ở cả chi nhánh HCM và Hà Nội`
+      : `HCM ${label(hcm)}, Hà Nội ${label(hn)}`;
+  }
+  if (label(hcm)) return `HCM ${label(hcm)}`;
+  if (label(hn)) return `Hà Nội ${label(hn)}`;
+  return label(status);
+}
+
+// "2c", "20 sp", "3 cái" -> how many the customer wants (0 when not said).
+function requestedQuantity(userText = '') {
+  const match = normalize(stripInternalAnalysis(String(userText || '')))
+    .match(/(?:^|[^a-z0-9])(\d{1,3})\s*(c|cai|chiec|sp|bo|cap|pcs|con|cay)(?![a-z0-9])/);
+  return match ? Number(match[1]) : 0;
+}
+
 function buildDirectPriceReply(userText, options = {}) {
   const exactPrice = extractExactPrice(userText);
   const looksLikeExactPriceQuestion = exactPrice && /(là|la|sản phẩm|san pham|mức giá|muc gia|giá|gia)/i.test(String(userText || ''));
@@ -1123,11 +1144,32 @@ function buildDirectPriceReply(userText, options = {}) {
     }).slice(0, 1);
     if (matchedProducts.length) {
       const product = matchedProducts[0];
-      return {
-        reply: `Dạ em kiểm tra trong catalog hiện tại:\n\n${productLine(product, 1)}\n\nGiá có thể thay đổi theo tồn kho và chương trình bán hàng. Nếu anh/chị muốn chốt mua, em có thể chuyển nhân viên kiểm tra lại giá và tồn kho chính xác.`,
+      const stock = branchStockSentence(product);
+      const quantity = requestedQuantity(userText);
+      const outOfStock = stockStatus(product).status === 'out_of_stock';
+      const quantityText = quantity > 1 ? `Anh/chị cần ${quantity} chiếc, ` : '';
+      let closing;
+      if (outOfStock) {
+        closing = `${quantityText ? `${quantityText}em` : 'Em'} đã chuyển nhân viên KingCom kiểm tra thời gian về hàng và báo lại cho mình ạ.`;
+      } else if (quantity > 1) {
+        closing = `${quantityText}em đã chuyển nhân viên KingCom kiểm tra đủ số lượng và báo giá khi lấy số lượng cho mình ạ.`;
+      } else {
+        closing = 'Giá có thể thay đổi theo tồn kho và chương trình bán hàng. Nếu anh/chị muốn chốt mua, em có thể chuyển nhân viên kiểm tra lại giá và tồn kho chính xác.';
+      }
+      const result = {
+        reply: `Dạ em kiểm tra trong catalog hiện tại:\n\n${productLine(product, 1)}${stock ? `\nTình trạng: ${stock}` : ''}\n\n${closing}`,
         products: matchedProducts,
         source: 'direct_price_lookup'
       };
+      if (outOfStock || quantity > 1) {
+        result.handoff = {
+          needed: true,
+          reason: outOfStock
+            ? `Khách hỏi giá ${productDisplayName(product, 'sản phẩm')}${quantity > 1 ? ` (${quantity} chiếc)` : ''} đang hết hàng`
+            : `Khách cần ${quantity} chiếc ${productDisplayName(product, 'sản phẩm')}`
+        };
+      }
+      return result;
     }
   }
 
@@ -1357,6 +1399,47 @@ function captureSpecValue(text, startPattern, stopPatterns = []) {
   return match ? match[1].replace(/\s+/g, ' ').trim() : '';
 }
 
+// The specification table of a product description: "– Công suất: 68W" lines, or a table
+// written one cell per line after a "Thông số kỹ thuật" heading ("Tải trọng tối đa\n1,5kg").
+const SPEC_TABLE_END = /^(mua h\u00e0ng|mua ngay|s\u1ea3n ph\u1ea9m \u0111\u01b0\u1ee3c b\u1ea3o h\u00e0nh|theo d\u00f5i|li\u00ean h\u1ec7|hotline|xem th\u00eam|c\u00e2u h\u1ecfi|faq|b\u1ed9 s\u1ea3n ph\u1ea9m g\u1ed3m|trong h\u1ed9p)/i;
+const SPEC_TABLE_HEADER = /^(th\u00f4ng s\u1ed1|chi ti\u1ebft|th\u00f4ng tin|gi\u00e1 tr\u1ecb|specification|value)$/i;
+
+function extractCatalogSpecTable(product = {}, max = 8) {
+  const text = String(product.description || product.specs || product.specification || '').replace(/\r/g, '');
+  const cleanCell = value => String(value || '').replace(/\s+/g, ' ').trim();
+  const collect = pairs => {
+    const rows = [];
+    for (const [rawLabel, rawValue] of pairs) {
+      const label = cleanCell(rawLabel).replace(/^[\u2013\u2022*-]\s*/, '');
+      const value = cleanCell(rawValue);
+      if (label.length < 2 || label.length > 40 || !value || value.length > 80 || /^[\u2013\u2022-]/.test(value)) continue;
+      if (SPEC_TABLE_HEADER.test(label) || rows.some(row => row.label.toLowerCase() === label.toLowerCase())) continue;
+      rows.push({ label, value });
+      if (rows.length >= max) break;
+    }
+    return rows;
+  };
+
+  const colonRows = collect([...text.matchAll(/(?:^|\n|[\u2013\u2022]\s*|\s-\s)([^\n:\u2013\u2022]{2,40}):[ \t]*([^\n\u2013\u2022]{1,80})/g)]
+    .map(match => [match[1], match[2]]));
+  if (colonRows.length >= 3) return colonRows;
+
+  const headings = [...text.matchAll(/th\u00f4ng s\u1ed1 k(?:\u1ef9|\u0129) thu\u1eadt|specifications?/gi)];
+  for (const heading of headings) {
+    const lines = text.slice(heading.index).split('\n').slice(1).map(cleanCell).filter(Boolean);
+    let i = 0;
+    while (i < lines.length && SPEC_TABLE_HEADER.test(lines[i])) i++;
+    const pairs = [];
+    for (; i + 1 < lines.length; i += 2) {
+      if (SPEC_TABLE_END.test(lines[i]) || lines[i].length > 40 || lines[i + 1].length > 80) break;
+      pairs.push([lines[i], lines[i + 1]]);
+    }
+    const rows = collect(pairs);
+    if (rows.length >= 3) return rows;
+  }
+  return [];
+}
+
 function addSpecFact(facts, label, value) {
   const clean = String(value || '')
     .replace(/\s+/g, ' ')
@@ -1391,6 +1474,13 @@ function extractCatalogSpecFacts(product = {}, userText = '') {
   const facts = [];
   const all = generic;
 
+  // A general "thông số" question gets the description's own specification table, in its
+  // own words. The phrase captures below read the accent-stripped text and came out as
+  // "Trọng lượng: chi 9g thu am chuan studio…"; without a table the model summarises instead.
+  if (generic) {
+    return extractCatalogSpecTable(product).map(({ label, value }) => ({ label, value }));
+  }
+
   if (all || wants.height || wants.dimensions) {
     addSpecFact(facts, 'Chi\u1ec1u cao t\u1ed1i \u0111a', captureSpecValue(specText, 'chieu cao toi da', ['chieu cao gap gon', 'trong luong', 'luc hut', 'tai trong', 'ket noi', 'tuong thich', 'mua ngay']));
     addSpecFact(facts, 'Chi\u1ec1u cao g\u1ea5p g\u1ecdn', captureSpecValue(specText, 'chieu cao gap gon', ['trong luong', 'luc hut', 'tai trong', 'ket noi', 'tuong thich', 'mua ngay']));
@@ -1418,10 +1508,6 @@ function extractCatalogSpecFacts(product = {}, userText = '') {
   }
   if (all || wants.resolution) {
     addSpecFact(facts, '\u0110\u1ed9 ph\u00e2n gi\u1ea3i', captureSpecValue(specText, 'do phan giai', ['cam bien', 'ket noi', 'tuong thich', 'mua ngay']));
-  }
-
-  if (!facts.length && catalogHasClearSpecs(product)) {
-    addSpecFact(facts, 'M\u00f4 t\u1ea3 catalog', productSpecText(product).replace(/\s+/g, ' ').trim().slice(0, 500));
   }
 
   return facts.map(({ label, value }) => ({ label, value })).slice(0, all ? 8 : 4);
@@ -3112,7 +3198,8 @@ async function generateReplyRaw({
       aiError: false,
       aiSource: directPriceReply.source,
       searchQuery: userText,
-      ragProducts: directPriceReply.products
+      ragProducts: directPriceReply.products,
+      ...(directPriceReply.handoff ? { handoff: directPriceReply.handoff } : {})
     };
   }
 

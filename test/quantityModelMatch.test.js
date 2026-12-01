@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { generateReply } = require('../src/ai');
+const { generateReply, buildProductSpecsEvidenceReply } = require('../src/ai');
 const { searchProducts, isQuantityToken } = require('../src/rag');
 
 // Real Zalo messages from 2026-11-28..12-01 that got another product's price or specs.
@@ -56,4 +56,39 @@ test('"mình còn mẫu này không" with a photo is not answered with the catal
   const result = await generateReply({ ...ZALO, intent: 'product_specs', userText: BM88_STOCK });
   assert.notEqual(result.aiSource, 'direct_catalog_product_specs');
   assert.equal(result.ragProducts[0]?.sku, 'FETA3');
+});
+
+test('price for "OBSBOT Meet 2: 2c" says the quantity and hands over to staff', async () => {
+  const result = await generateReply({ ...ZALO, intent: 'price', userText: 'OBSBOT Meet 2: 2c\ne xin giá 2c nhé ạ' });
+  assert.match(result.reply, /cần 2 chiếc/);
+  assert.equal(result.handoff?.needed, true);
+});
+
+test('"BOYA Link 3" finds BOYALINK 3 written as one word', () => {
+  for (const query of ['BOYA Link 3', 'boya link']) {
+    const [top] = searchProducts(query, 3, { sourceKey: ZALO.sourceKey });
+    assert.match(top?.name || '', /BOYALINK 3/i, query);
+  }
+  const [smallrig] = searchProducts('Small Rig 3212', 3, { sourceKey: ZALO.sourceKey });
+  assert.match(smallrig?.name || '', /SmallRig 3212/i);
+});
+
+test('general specs list the description\'s spec table, never a cut-off description', () => {
+  // Same layout as FIFINE BM88 on kingcom.com.vn: one table cell per line.
+  const table = {
+    name: 'FIFINE BM88 Chân Đế Tầm Thấp',
+    url: 'https://kingcom.com.vn/products/fifine-bm88',
+    description: 'Giá đỡ micro cho livestream.\nThông số kỹ thuật\nThông số\nChi tiết\nThương hiệu\nFIFINE\nModel\nBM88\nTải trọng tối đa\n1,5kg\nTầm với tối đa\n70,6cm\nGóc xoay ngang\n360°\nMua hàng chính hãng tại Kingcom\nSản phẩm được bảo hành chính hãng 12 tháng.'
+  };
+  const reply = buildProductSpecsEvidenceReply([table], 'thông số', 'vi');
+  assert.match(reply, /- Tải trọng tối đa: 1,5kg/);
+  assert.match(reply, /- Góc xoay ngang: 360°/);
+  assert.doesNotMatch(reply, /Mua hàng|Mô tả catalog/);
+
+  const dashes = { name: 'NANLite Compac 68', description: 'Thông số kĩ thuật: – Nguồn điện: 100-240V AC – Công suất: 68W – Nhiệt độ màu: 5600K – Trọng lượng sản phẩm (KG): 2,5' };
+  assert.match(buildProductSpecsEvidenceReply([dashes], 'thông số', 'vi'), /- Công suất: 68W/);
+
+  // Only marketing text: no direct reply, the model summarises it instead.
+  const prose = { name: 'Nanlite FS-300B', description: 'Nanlite FS-300B Đèn studio thiết kế bóng đèn AC hai màu đẳng cấp cao, cung cấp tính linh hoạt.\nĐầu ra ánh sáng tuyệt vời cho mức giá hợp lý\n- Với mức giá này đèn rất sáng.' };
+  assert.equal(buildProductSpecsEvidenceReply([prose], 'thông số', 'vi'), null);
 });

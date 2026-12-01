@@ -534,6 +534,26 @@ function modelCodes(text) {
   return { hard: [...hard], soft: [...soft].filter(code => !hard.has(code)) };
 }
 
+// Two or three neighbouring words written together ("boya link 3" -> "boyalink", "boyalink3"),
+// to find names that write them as one word. Short joins would match too much by chance.
+function spacingVariantPhrases(text) {
+  const tokens = normalize(text).split(/\s+/).filter(Boolean).slice(0, 40);
+  const phrases = [];
+  const seen = new Set();
+  for (let i = 0; i < tokens.length; i++) {
+    for (const size of [2, 3]) {
+      const parts = tokens.slice(i, i + size);
+      if (parts.length < size || parts.every(part => /^\d+$/.test(part))) continue;
+      if (parts.some(part => STOPWORDS.has(part) && part !== 'link')) continue;
+      const joined = parts.join('');
+      if (joined.length < 6 || !/[a-z]{3}/.test(joined) || seen.has(joined)) continue;
+      seen.add(joined);
+      phrases.push({ spaced: parts.join(' '), joined });
+    }
+  }
+  return phrases;
+}
+
 function tokenSet(text) {
   return new Set(String(text || '').split(/\s+/).filter(Boolean));
 }
@@ -627,6 +647,7 @@ function searchProducts(query, topK = 8, options = {}) {
   const hardCodes = queryCodes.hard.filter(code => !isQuantityToken(code, products));
   const softCodes = queryCodes.soft;
   const hasModelCode = hardCodes.length > 0 || softCodes.length > 0;
+  const spacingPhrases = spacingVariantPhrases(codeQuery);
   const wantsTripod = /\b(tripod|tripid|chan may|chan den|gia do|bon chan|4 chan)\b/i.test(normQuery);
   const wantsMicrophone = /\b(mic|micro|microphone|thu am|maono|fifine|boya|comica|synco)\b/i.test(normQuery);
   const wantsHeadphones = /\b(tai nghe|headphone|headphones|headset)\b/i.test(normQuery);
@@ -657,7 +678,13 @@ function searchProducts(query, topK = 8, options = {}) {
     const { name, sku, vendor, desc, haystack } = idx;
     const urlMatched = requestedProductUrls.includes(idx.canonicalUrl)
       || (idx.productSlug && requestedProductSlugs.includes(idx.productSlug));
-    const significantNameMatches = significantWords.filter(w => idx.nameWords.has(w));
+    // "BOYA Link 3" vs "BOYALINK 3", "Smallrig" vs "Small Rig": words that only match the name
+    // when the spacing is ignored still count as name matches.
+    const spacingMatched = spacingPhrases
+      .filter(({ spaced, joined }) => idx.compact.includes(joined) && !` ${name} `.includes(` ${spaced} `))
+      .slice(0, 2);
+    const spacingWords = new Set(spacingMatched.flatMap(({ spaced }) => spaced.split(' ')));
+    const significantNameMatches = significantWords.filter(w => idx.nameWords.has(w) || spacingWords.has(w));
     const orderedNameMatches = orderedTokenMatchScore(significantWords, idx.nameTokens);
 
     if (scopeBrand && vendor && vendor !== scopeBrand && !vendor.includes(scopeBrand) && !scopeBrand.includes(vendor)) continue;
@@ -680,7 +707,7 @@ function searchProducts(query, topK = 8, options = {}) {
         const nameLooksAccessory = /\b(hdmi|cable|cap|adapter|dau chuyen|mount adapter|usb hub|the nho|memory card)\b/i.test(nameVendorText)
           && !/\b(thu am|maono|fifine|boya|comica|synco|xlr|condenser|dynamic|lavalier|wireless)\b/i.test(nameVendorText);
         if (nameLooksAccessory) continue;
-        const audioMic = /(\bmic\b|\bmicrophone\b|\bthu am\b|\bmaono\b|\bfifine\b|\bboya\b|\bcomica\b|\bsynco\b|\bxlr\b|\bcondenser\b|\bdynamic\b|\blavalier\b|\bwireless\b)/i.test(microphoneText);
+        const audioMic = /(\bmic\b|\bmicro\b|\bmicrophone\b|\bthu am\b|\bmaono\b|\bfifine\b|\bboya\b|\bcomica\b|\bsynco\b|\bxlr\b|\bcondenser\b|\bdynamic\b|\blavalier\b|\bwireless\b)/i.test(microphoneText);
         const connectorOnly = /\b(hdmi|cable|cap|adapter|dau chuyen|mount adapter|usb hub|the nho|memory card)\b/i.test(microphoneText)
           && !/\b(thu am|maono|fifine|boya|comica|synco|xlr|condenser|dynamic|lavalier|wireless)\b/i.test(microphoneText);
         if (!audioMic || connectorOnly) continue;
@@ -708,6 +735,11 @@ function searchProducts(query, topK = 8, options = {}) {
       }
       if (idx.productUrl.includes(w) && !lowWeight) { score += 8; strongMatches++; }
       if (desc.includes(w)) score += 1;
+    }
+    for (const { joined } of spacingMatched) {
+      // A longer joined phrase ("boyalink3") is a more specific match than "boyalink".
+      score += joined.length >= 8 ? 16 : 12;
+      strongMatches += 1;
     }
     for (const code of [...hardCodes, ...softCodes]) {
       if (idx.models.has(code)) {
