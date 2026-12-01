@@ -3186,9 +3186,11 @@ async function generateReplyRaw({
     };
   }
 
+  // A photo that names its model ("BOYA Link 3") already says which product is meant.
   if (
     resolvedConversationContext.needs_clarification
     && !policyQuestion
+    && !imageProductName(userText)
     && (guidanceQuestion || specsQuestion || isFollowUpLinkRequest(userText) || ['product_specs', 'price'].includes(intent))
   ) {
     return composeClarificationReply({

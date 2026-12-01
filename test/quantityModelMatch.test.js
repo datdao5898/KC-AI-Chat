@@ -104,3 +104,10 @@ test('a spec table flattened to one row per line is listed row by row', () => {
   assert.match(reply, /- Bảo hành 24 tháng/);
   assert.doesNotMatch(reply, /Bộ sản phẩm|2 micro|: $/m);
 });
+
+test('a photo naming "BOYA Link 3" is answered for BOYALINK 3, not asked again', async () => {
+  const userText = 'Khách gửi hình ảnh sản phẩm.\n\n[Internal image analysis: Product type: Wireless microphone system. Brand: BOYA. Model: BOYA Link 3. Visible text: BOYA Link 3 – Wireless Microphone Specifications; BOYA Link 3 Wireless Microphone; Type-C / Lightning; BOYA. Visual description: A specifications table for the BOYA Link 3 wireless microphone, with an image showing a black charging case, small microphone units, and a receiver.]';
+  const result = await generateReply({ ...ZALO, intent: 'product_specs', userText });
+  assert.notEqual(result.aiSource, 'rule_context_clarification');
+  assert.match(result.ragProducts[0]?.name || '', /BOYALINK 3/i);
+});
