@@ -15,7 +15,8 @@ const {
   parsePriceNumber,
   normalize,
   matchesRequiredCategory,
-  searchProducts
+  searchProducts,
+  isQuantityToken
 } = require('./rag');
 const {
   readSourceConfig,
@@ -1292,10 +1293,20 @@ function isCompatibilityFollowUp(userText) {
 }
 
 function isDirectProductSpecsQuery(userText) {
-  const raw = String(userText || '');
-  const normalized = normalize(userText);
+  // Text read off a product photo ("Tải trọng 1.5kg") is not the customer asking for specs.
+  const raw = stripInternalAnalysis(String(userText || ''));
+  const normalized = normalize(raw);
   return /\b(thong so|thong so ky thuat|cau hinh|chi tiet ky thuat|chi tiet san pham|kich thuoc|trong luong|cong suat|do phan giai|cam bien|khau do|tieu cu|dung luong pin|thoi luong pin|pin bao lau|cao bao nhieu|cao toi da|chieu cao|dai bao nhieu|rong bao nhieu|nang bao nhieu|luc hut|tai trong|tuong thich|dung cho|danh cho|dung voi|dung duoc voi|dung duoc cho|cho laptop|cho may tinh|ket noi laptop|ket noi may tinh|cam may tinh|cam vao may tinh|cam laptop|cam vao laptop|co dung cap|co dung cable|usb c|usb-c|usb a|usb-a|ho tro laptop|ho tro may tinh|ho tro iphone|ho tro android|co remote|kem remote|remote khong|phu kien kem theo|kem theo gi|ram|bo nho|technical specifications?|product specifications?|specs?|specifications?|height|weight|dimensions|compatible with|compatibility|include remote|come with remote|included accessories)\b/i.test(normalized)
     || /(\u53c2\u6570|\u89c4\u683c|\u6280\u672f\u53c2\u6570|\u914d\u7f6e|\u5c3a\u5bf8|\u91cd\u91cf|\u529f\u7387|\u5206\u8fa8\u7387|\u4f20\u611f\u5668|\u5149\u5708)/.test(raw);
+}
+
+// "mình còn mẫu này không" asks about stock, even when the classifier tagged the
+// product photo as a specs question; answering with the catalog description misses it.
+const STOCK_ONLY_QUESTION = /\b(con (hang|mau nay|san|khong|ko|k|hok|hong|hem)|het hang|co san|san hang|co hang)\b/;
+
+function isStockOnlyQuestion(userText) {
+  const own = stripInternalAnalysis(String(userText || ''));
+  return STOCK_ONLY_QUESTION.test(normalize(own)) && !isDirectProductSpecsQuery(own);
 }
 
 function catalogHasClearSpecs(product = {}) {
@@ -1615,9 +1626,26 @@ function identityHasToken(identity = '', variant = '') {
 function extractModelTokens(text = '') {
   return [...new Set(
     queryWords(text)
-      .filter(token => /[a-z]+\d|\d+[a-z]+/i.test(token) && !MEASUREMENT_TOKEN.test(token))
+      .filter(token => /[a-z]+\d|\d+[a-z]+/i.test(token) && !MEASUREMENT_TOKEN.test(token) && !isQuantityToken(token))
       .map(token => token.toLowerCase())
   )];
+}
+
+// Model codes the customer named: in their own words, or the model read off their photo
+// ("Model: FS-300B"). Other text on the photo is too noisy to count.
+function requestedModelTokens(userText = '') {
+  const raw = String(userText || '');
+  const imageModel = (raw.match(/\bModel:\s*([^\]\n]+?)(?:\.\s|\.?\]|\n|$)/i) || [])[1] || '';
+  return [...new Set([
+    ...extractModelTokens(stripInternalAnalysis(raw)),
+    ...(/^(unknown|n\/a|none|khong ro)$/i.test(imageModel.trim()) ? [] : extractModelTokens(imageModel))
+  ])];
+}
+
+// True when no model was named, or the product carries one of the named models.
+function productMatchesRequestedModel(product, tokens = []) {
+  if (!tokens.length) return true;
+  return Boolean(product) && tokens.some(token => productMatchesModelToken(product, token));
 }
 
 function modelTokenVariants(token = '') {
@@ -2654,6 +2682,16 @@ function hasSpecificProductQuery(userText, intent) {
 }
 
 function productQueryLabel(userText) {
+  // A product photo names the product better than the words of the message ("NANLITE FS-300B").
+  const raw = String(userText || '');
+  const imageBrand = ((raw.match(/\bBrand:\s*([^.\]\n]+)/i) || [])[1] || '').trim();
+  const imageModel = ((raw.match(/\bModel:\s*([^\]\n]+?)(?:\.\s|\.?\]|\n|$)/i) || [])[1] || '').trim();
+  const unknown = /^(unknown|n\/a|none|khong ro)$/i;
+  if (imageModel && !unknown.test(imageModel)) {
+    return imageBrand && !unknown.test(imageBrand) && !normalize(imageModel).includes(normalize(imageBrand))
+      ? `${imageBrand} ${imageModel}`
+      : imageModel;
+  }
   const normalized = normalize(userText);
   const phraseLabels = [
     [/bop da bo/i, 'bóp da bò'],
@@ -2794,7 +2832,8 @@ async function generateReplyRaw({
 }) {
   const messageLanguage = detectMessageLanguage(userText, history);
   const guidanceQuestion = isProductGuidanceQuery(userText);
-  const specsQuestion = intent === 'product_specs' || isProductSpecsRequest(userText, history);
+  const specsQuestion = (intent === 'product_specs' || isProductSpecsRequest(userText, history))
+    && !isStockOnlyQuestion(userText);
   const opinionQuestion = isComparisonQuestion(userText) || isSubjectiveAssessmentQuestion(userText);
   const multiItemQuoteRequest = isMultiItemQuoteRequest(userText);
   const policyQuestion = isCommercialPolicyQuestion(userText, intent) && !multiItemQuoteRequest;
@@ -3194,6 +3233,12 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
         ...retrievalOptions,
         requireIdentityMatch: false
       });
+      // The broader search drops the name match, so it can return any product of the brand.
+      // When the customer named a model (FS-300B), only keep results that carry it.
+      const namedModels = requestedModelTokens(userText);
+      if (namedModels.length && !retrieval.products.some(product => productMatchesRequestedModel(product, namedModels))) {
+        retrieval = { ...retrieval, products: [] };
+      }
       if (retrieval.products.length) {
         searchQuery = broaderQuery;
         ({ context, products } = retrieval);
@@ -3294,7 +3339,9 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       console.warn('Product guidance web search skipped after error:', webGuidance.error);
     }
   }
-  const compatibilityReply = specsQuestion && products.length
+  // Specs are answered straight from the catalog only for the model the customer named.
+  const specsProductMatches = productMatchesRequestedModel(products[0], requestedModelTokens(userText));
+  const compatibilityReply = specsQuestion && products.length && specsProductMatches
     ? buildCompatibilityEvidenceReply(products, userText, messageLanguage)
     : null;
   if (compatibilityReply) {
@@ -3308,7 +3355,7 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       conversationContext: resolvedConversationContext
     };
   }
-  const catalogSpecsReply = specsQuestion && products.length
+  const catalogSpecsReply = specsQuestion && products.length && specsProductMatches
     ? buildProductSpecsEvidenceReply(products, userText, messageLanguage)
     : null;
   if (catalogSpecsReply) {
@@ -3322,7 +3369,7 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       conversationContext: resolvedConversationContext
     };
   }
-  if (specsQuestion && products.length && !catalogHasClearSpecs(products[0])) {
+  if (specsQuestion && products.length && specsProductMatches && !catalogHasClearSpecs(products[0])) {
     const webSpecs = await answerProductSpecsFromWeb({
       userText,
       history,

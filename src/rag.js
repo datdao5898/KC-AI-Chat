@@ -288,6 +288,36 @@ function getKnownProductBrands() {
   return BRANDS_CACHE.get(rows);
 }
 
+// "2c", "20sp", "3cai", "2pcs" usually mean a quantity ("2 chiếc"), not a model code.
+// Some real models look the same (Nanlite PavoTube II 6C, Alien 150C), so such a token
+// stays a model code only when a catalog product actually carries it.
+const QUANTITY_TOKEN = /^\d{1,3}(c|cai|chiec|sp|bo|cap|pcs|con|cay)$/i;
+const CATALOG_CODES_CACHE = new WeakMap();
+
+function catalogModelCodeSet(rows) {
+  if (!Array.isArray(rows)) return new Set();
+  if (!CATALOG_CODES_CACHE.has(rows)) {
+    const codes = new Set();
+    for (const p of rows) {
+      const { hard, soft } = modelCodes(`${p.name || p.title || ''} ${p.sku || ''}`);
+      hard.forEach(code => codes.add(code));
+      soft.forEach(code => codes.add(code));
+    }
+    CATALOG_CODES_CACHE.set(rows, codes);
+  }
+  return CATALOG_CODES_CACHE.get(rows);
+}
+
+function isQuantityToken(token, products = null) {
+  const compact = compactCode(token);
+  if (!QUANTITY_TOKEN.test(compact)) return false;
+  if (products && catalogModelCodeSet(products).has(compact)) return false;
+  if (catalogModelCodeSet(fileRows(path.join(DATA_DIR, 'products.csv'))).has(compact)) return false;
+  const defaultFile = sourceCatalogFile(path.join(SOURCES_DIR, ...DEFAULT_CATALOG_SOURCE.split('/')));
+  if (catalogModelCodeSet(fileRows(defaultFile)).has(compact)) return false;
+  return true;
+}
+
 function isScopedFacebookSource(sourceKey) {
   return /^facebook\/(?!default$)[a-z0-9-]+$/i.test(String(sourceKey || '').trim());
 }
@@ -593,7 +623,9 @@ function searchProducts(query, topK = 8, options = {}) {
   const maxPrice = extractMaxPrice(query);
   // A pasted product URL is matched by URL; its slug words are not model codes.
   const codeQuery = requestedProductUrls.length ? query.replace(/https?:\/\/\S+/gi, ' ') : query;
-  const { hard: hardCodes, soft: softCodes } = modelCodes(codeQuery);
+  const queryCodes = modelCodes(codeQuery);
+  const hardCodes = queryCodes.hard.filter(code => !isQuantityToken(code, products));
+  const softCodes = queryCodes.soft;
   const hasModelCode = hardCodes.length > 0 || softCodes.length > 0;
   const wantsTripod = /\b(tripod|tripid|chan may|chan den|gia do|bon chan|4 chan)\b/i.test(normQuery);
   const wantsMicrophone = /\b(mic|micro|microphone|thu am|maono|fifine|boya|comica|synco)\b/i.test(normQuery);
@@ -783,6 +815,7 @@ module.exports = {
   buildContext,
   searchProducts,
   modelCodes,
+  isQuantityToken,
   loadProducts,
   stockStatus,
   stockStatusText,

@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { generateReply } = require('../src/ai');
+const { searchProducts, isQuantityToken } = require('../src/rag');
+
+// Real Zalo messages from 2026-11-28..12-01 that got another product's price or specs.
+const ZALO = { channel: 'zalo', history: [], customer: {}, sourceKey: 'zalo/3671093085974343975', sourceName: 'KingCom', sourceGroup: 'zalo' };
+const FS300B_PHOTO = 'Khách gửi hình ảnh sản phẩm.\n\n[Internal image analysis: Product type: Studio LED light. Brand: NANLITE. Model: FS-300B. Visible text: NANLITE; FS-300B; Công suất 300W; Ngàm Bowens Mount; 2700K-6500K. Visual description: Product image shows a black studio light with a reflector and mounting yoke.]';
+const BM88_STOCK = 'mình còn mẫu này không\n\n[Internal image analysis: Product type: Microphone boom arm desk mount. Brand: FIFINE. Model: BM88. Visible text: FIFINE BM88 Chân Đế Tầm Thấp Linh Hoạt Cho Micro Tải Trọng 1.5kg; Thương hiệu: FiFine; SKU: FETA3. Visual description: Black articulated microphone arm with a desk clamp and a small attachment at the end.]';
+
+test('"2c" is a quantity, but real catalog codes like 6C and 150C stay model codes', () => {
+  assert.equal(isQuantityToken('2c'), true);
+  assert.equal(isQuantityToken('20sp'), true);
+  assert.equal(isQuantityToken('3cai'), true);
+  assert.equal(isQuantityToken('6c'), false);
+  assert.equal(isQuantityToken('150c'), false);
+  assert.equal(isQuantityToken('bm88'), false);
+});
+
+test('"OBSBOT Meet 2: 2c" finds Meet 2, not another product with a 2 and a c', () => {
+  for (const query of ['OBSBOT Meet 2: 2c\ne xin giá 2c nhé ạ', 'OBSBOT Meet 2: 2c ạ']) {
+    const [top] = searchProducts(query, 3, { sourceKey: ZALO.sourceKey });
+    assert.match(top?.name || '', /OBSBOT Meet 2/i, query);
+  }
+});
+
+test('quantity handling keeps searches for Nanlite C models working', () => {
+  assert.match(searchProducts('giá nanlite 150c', 3, { sourceKey: ZALO.sourceKey })[0]?.name || '', /150C/);
+  const pavo = searchProducts('Nanlite PavoTube II 6C', 3, { sourceKey: ZALO.sourceKey });
+  assert.ok(pavo.some(p => /PavoTube II 6C/i.test(p.name)));
+});
+
+test('price for "OBSBOT Meet 2: 2c" quotes Meet 2', async () => {
+  const result = await generateReply({ ...ZALO, intent: 'price', userText: 'OBSBOT Meet 2: 2c\ne xin giá 2c nhé ạ' });
+  assert.match(result.ragProducts[0]?.name || '', /OBSBOT Meet 2/i);
+  assert.match(result.reply, /OBSBOT Meet 2/i);
+  assert.doesNotMatch(result.reply, /Tail|SmallRig/i);
+});
+
+test('a photo of a model not in the catalog (FS-300B) gets no other light\'s specs', async () => {
+  const result = await generateReply({ ...ZALO, intent: 'product_specs', userText: FS300B_PHOTO });
+  assert.notEqual(result.aiSource, 'direct_catalog_product_specs');
+  assert.doesNotMatch(result.reply, /Compac/i);
+  assert.equal((result.ragProducts || []).length, 0);
+});
+
+test('"mình còn mẫu này không" with a photo is not answered with the catalog description', async () => {
+  const result = await generateReply({ ...ZALO, intent: 'product_specs', userText: BM88_STOCK });
+  assert.notEqual(result.aiSource, 'direct_catalog_product_specs');
+  assert.equal(result.ragProducts[0]?.sku, 'FETA3');
+});
