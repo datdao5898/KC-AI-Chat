@@ -1402,7 +1402,7 @@ function captureSpecValue(text, startPattern, stopPatterns = []) {
 // The specification table of a product description: "– Công suất: 68W" lines, or a table
 // written one cell per line after a "Thông số kỹ thuật" heading ("Tải trọng tối đa\n1,5kg").
 const SPEC_TABLE_END = /^(mua h\u00e0ng|mua ngay|s\u1ea3n ph\u1ea9m \u0111\u01b0\u1ee3c b\u1ea3o h\u00e0nh|theo d\u00f5i|li\u00ean h\u1ec7|hotline|xem th\u00eam|c\u00e2u h\u1ecfi|faq|b\u1ed9 s\u1ea3n ph\u1ea9m g\u1ed3m|trong h\u1ed9p)/i;
-const SPEC_TABLE_HEADER = /^(th\u00f4ng s\u1ed1|chi ti\u1ebft|th\u00f4ng tin|gi\u00e1 tr\u1ecb|specification|value)$/i;
+const SPEC_TABLE_HEADER = /^(th\u00f4ng s\u1ed1|chi ti\u1ebft|th\u00f4ng tin|gi\u00e1 tr\u1ecb|specification|value|l\u01b0u \u00fd|note)$/i;
 
 function extractCatalogSpecTable(product = {}, max = 8) {
   const text = String(product.description || product.specs || product.specification || '').replace(/\r/g, '');
@@ -1420,24 +1420,30 @@ function extractCatalogSpecTable(product = {}, max = 8) {
     return rows;
   };
 
-  const colonRows = collect([...text.matchAll(/(?:^|\n|[\u2013\u2022]\s*|\s-\s)([^\n:\u2013\u2022]{2,40}):[ \t]*([^\n\u2013\u2022]{1,80})/g)]
-    .map(match => [match[1], match[2]]));
-  if (colonRows.length >= 3) return colonRows;
+  const colonPairs = part => [...part.matchAll(/(?:^|\n|[\u2013\u2022]\s*|\s-\s)([^\n:\u2013\u2022]{2,40}):[ \t]*([^\n\u2013\u2022]{1,80})/g)]
+    .map(match => [match[1], match[2]]);
 
+  // The part under a "Thông số kỹ thuật" heading comes first: other "Label: text" lists in
+  // the description ("Streamer: Livestream gaming…") describe uses, not specifications.
   const headings = [...text.matchAll(/th\u00f4ng s\u1ed1 k(?:\u1ef9|\u0129) thu\u1eadt|specifications?/gi)];
   for (const heading of headings) {
-    const lines = text.slice(heading.index).split('\n').slice(1).map(cleanCell).filter(Boolean);
+    const section = text.slice(heading.index + heading[0].length, heading.index + 2500);
+    const lines = section.split('\n').slice(1).map(cleanCell).filter(Boolean);
     let i = 0;
     while (i < lines.length && SPEC_TABLE_HEADER.test(lines[i])) i++;
     const pairs = [];
     for (; i + 1 < lines.length; i += 2) {
-      if (SPEC_TABLE_END.test(lines[i]) || lines[i].length > 40 || lines[i + 1].length > 80) break;
+      if (SPEC_TABLE_END.test(lines[i]) || lines[i].length > 40 || lines[i + 1].length > 80 || /:/.test(lines[i])) break;
       pairs.push([lines[i], lines[i + 1]]);
     }
-    const rows = collect(pairs);
-    if (rows.length >= 3) return rows;
+    const tableRows = collect(pairs);
+    if (tableRows.length >= 3) return tableRows;
+    const sectionRows = collect(colonPairs(section));
+    if (sectionRows.length >= 3) return sectionRows;
   }
-  return [];
+
+  const colonRows = collect(colonPairs(text));
+  return colonRows.length >= 3 ? colonRows : [];
 }
 
 function addSpecFact(facts, label, value) {
