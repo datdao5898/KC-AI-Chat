@@ -1,4 +1,4 @@
-const { detectMessageLanguage } = require('./ai');
+const { detectMessageLanguage, extractCatalogSpecTable } = require('./ai');
 const { resolveCustomerBrand } = require('./sourceRegistry');
 const { chatCompletion } = require('./llmClient');
 const { loadTextFile, stockStatusText } = require('./rag');
@@ -114,6 +114,11 @@ function summarizeProducts(ragProducts = [], includeDescriptions = false) {
     const description = includeDescriptions
       ? compactText(product.description || product.content || product.details || '', 240)
       : '';
+    // The spec table usually sits after the first 240 characters of the description, so a
+    // reply listing it ("Tải trọng tối đa: 1,5kg") was judged as invented.
+    const specTable = extractCatalogSpecTable(product)
+      .map(row => (row.value ? `${row.label}: ${row.value}` : row.label))
+      .join('; ');
     return [
       `${index + 1}. ${name}`,
       sku ? `SKU: ${sku}` : '',
@@ -121,7 +126,8 @@ function summarizeProducts(ragProducts = [], includeDescriptions = false) {
       price ? `Price: ${price}` : '',
       `Stock status (synced from inventory, no quantities): ${stockStatusText(product)}`,
       url ? `Link: ${url}` : '',
-      description ? `Catalog description/specifications: ${description}` : ''
+      description ? `Catalog description/specifications: ${description}` : '',
+      specTable ? `Specification table from the catalog description: ${specTable}` : ''
     ].filter(Boolean).join(' | ');
   }).join('\n');
 }
@@ -326,7 +332,8 @@ function buildJudgePrompt({
   searchQuery = '',
   webSources = [],
   conversationContext = {},
-  agentEvidence = ''
+  agentEvidence = '',
+  handoff = null
 }) {
   const language = detectMessageLanguage(userText, history);
   const expectedBrand = customerBrand || resolveCustomerBrand({ sourceKey, sourceName, sourceGroup });
@@ -373,6 +380,9 @@ function buildJudgePrompt({
     `Search query used for retrieval: ${searchQuery || '(none)'}`,
     'Conversation context state:',
     contextText,
+    handoff?.needed
+      ? `System action: this conversation IS being handed over to ${expectedBrand} staff now (${handoff.reason || 'staff follow-up'}). A draft saying staff were notified / will check is true, not an unsupported claim.`
+      : 'System action: no staff handoff is planned for this message.',
     `Customer profile: phone already provided = ${customer?.phone ? 'yes' : 'no'}`,
     `Customer invoice details on file: ${[customer?.company_name, customer?.tax_code ? `tax code ${customer.tax_code}` : ''].filter(Boolean).join(', ') || '(none)'}. A tax code is not a phone number and a company name is not the customer's name.`,
     '',

@@ -127,3 +127,19 @@ test('comparison highlights never print a spec row as "label: " with an empty va
   assert.doesNotMatch(result.reply, /\S:\s*;/);
   assert.doesNotMatch(result.reply, /Thông số nổi bật: .{150,}/);
 });
+
+test('the judge sees the spec table and that staff are being notified', () => {
+  const { buildJudgePrompt } = require('../src/replyJudge');
+  const product = {
+    name: 'FIFINE BM88', sku: 'FETA3', price: '1360000',
+    description: `${'Giới thiệu dài. '.repeat(40)}\nThông số kỹ thuật\nThông số\nChi tiết\nTải trọng tối đa\n1,5kg\nTầm với tối đa\n70,6cm\nGóc xoay ngang\n360°\nMua hàng chính hãng tại Kingcom`
+  };
+  const prompt = buildJudgePrompt({
+    userText: 'cho mình xin thông số fifine bm88', reply: '- Tầm với tối đa: 70,6cm', ragProducts: [product],
+    aiSource: 'direct_catalog_product_specs', sourceKey: 'website/kingcom',
+    handoff: { needed: true, reason: 'Khách cần 2 chiếc' }
+  });
+  assert.match(prompt, /Specification table from the catalog description: .*Tầm với tối đa: 70,6cm/);
+  assert.match(prompt, /IS being handed over to .* staff now \(Khách cần 2 chiếc\)/);
+  assert.match(buildJudgePrompt({ userText: 'x', reply: 'y', sourceKey: 'website/kingcom' }), /no staff handoff is planned/);
+});

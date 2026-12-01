@@ -636,7 +636,8 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     searchQuery,
     webSources,
     conversationContext: effectiveConversationContext,
-    agentEvidence: replyResult.agentEvidence || ''
+    agentEvidence: replyResult.agentEvidence || '',
+    handoff
   });
   if (!judge.approve) {
     if (judge.correctedReply) {

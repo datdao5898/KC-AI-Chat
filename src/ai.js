@@ -3969,6 +3969,7 @@ module.exports = {
   isProductSpecsRequest,
   catalogHasClearSpecs,
   extractCatalogSpecFacts,
+  extractCatalogSpecTable,
   buildProductSpecsEvidenceReply,
   buildSearchQuery,
   buildAlternativeSearchQuery,
