@@ -1402,7 +1402,7 @@ function captureSpecValue(text, startPattern, stopPatterns = []) {
 // The specification table of a product description: "– Công suất: 68W" lines, or a table
 // written one cell per line after a "Thông số kỹ thuật" heading ("Tải trọng tối đa\n1,5kg").
 const SPEC_TABLE_END = /^(mua h\u00e0ng|mua ngay|s\u1ea3n ph\u1ea9m \u0111\u01b0\u1ee3c b\u1ea3o h\u00e0nh|theo d\u00f5i|li\u00ean h\u1ec7|hotline|xem th\u00eam|c\u00e2u h\u1ecfi|faq|b\u1ed9 s\u1ea3n ph\u1ea9m g\u1ed3m|trong h\u1ed9p)/i;
-const SPEC_TABLE_HEADER = /^(th\u00f4ng s\u1ed1|chi ti\u1ebft|th\u00f4ng tin|gi\u00e1 tr\u1ecb|specification|value|l\u01b0u \u00fd|note)$/i;
+const SPEC_TABLE_HEADER = /^(th\u00f4ng s\u1ed1|chi ti\u1ebft|th\u00f4ng tin|gi\u00e1 tr\u1ecb|specification|value|l\u01b0u \u00fd|note|bi\u1ebfn th\u1ec3)$/i;
 
 function extractCatalogSpecTable(product = {}, max = 8) {
   const text = String(product.description || product.specs || product.specification || '').replace(/\r/g, '');
