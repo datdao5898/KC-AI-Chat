@@ -338,13 +338,71 @@ function announceNewMessage(payload) {
   notifyNewMessage(payload).catch(e => console.error('notifyNewMessage error:', e.message));
 }
 
+// Seconds to wait for the customer to stop typing before replying (REPLY_MERGE_WINDOW_SECONDS,
+// default 15). Only for channels the AI pushes replies to (Zalo, Facebook): the website
+// widget locks its send button until the reply arrives, so it never sends a burst.
+function replyMergeWindowMs({ sendFn, testMode } = {}) {
+  if (testMode || !sendFn) return 0;
+  const seconds = Number(process.env.REPLY_MERGE_WINDOW_SECONDS ?? 15);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+}
+
+const latestInboundByConversation = new Map();
+
+// True when no newer message arrived in this conversation during the window.
+async function waitForQuietConversation(conversationId, messageId, windowMs) {
+  const key = String(conversationId);
+  const token = String(messageId);
+  latestInboundByConversation.set(key, token);
+  await sleep(windowMs);
+  if (latestInboundByConversation.get(key) !== token) return false;
+  latestInboundByConversation.delete(key);
+  return true;
+}
+
+// Customer messages after the last outbound message (AI or staff), oldest first.
+function collectCustomerBurst(messages = []) {
+  const burst = [];
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].direction !== 'in') break;
+    burst.unshift(messages[i]);
+  }
+  return burst;
+}
+
+const IMAGE_PLACEHOLDER = '[Khách gửi hình ảnh sản phẩm]';
+
+// One text for the whole burst: the customer's words joined in order, plus what the
+// image recognition found in any photos they sent.
+function mergeBurstText(burst = []) {
+  const texts = [];
+  const imageNotes = [];
+  let imageCount = 0;
+  for (const message of burst) {
+    const messageText = String(message.text || '').trim();
+    if (messageText && messageText !== IMAGE_PLACEHOLDER) texts.push(messageText);
+    const media = parseRawJson(message.raw_json)?._media;
+    if (media) {
+      imageCount += 1;
+      if (media.vision?.recognized && media.vision.searchText) imageNotes.push(media.vision.searchText);
+    }
+  }
+  const text = texts.join('\n');
+  const stored = burst.map(message => String(message.text || '').trim()).filter(Boolean).join('\n');
+  const customerText = text || (imageCount ? 'Khách gửi hình ảnh sản phẩm.' : '');
+  const processing = imageNotes.length
+    ? `${customerText}\n\n[Internal image analysis: ${imageNotes.join(' | ')}]`
+    : (customerText || 'Khách gửi hình ảnh sản phẩm và cần hỗ trợ nhận dạng.');
+  return { text, stored, processing };
+}
+
 function processIncoming(message) {
   return runInLanguageScope(() => handleIncoming(message));
 }
 
 async function handleIncoming({ channel, externalUserId, text, externalMessageId, raw, imageUrls = [], visionImageInputs = [], customerAttrs = {}, sendFn, testMode = false }) {
   const startedAt = Date.now();
-  const originalText = String(text || '').trim();
+  let originalText = String(text || '').trim();
   const mediaUrls = [...new Set((imageUrls || []).filter(Boolean))].slice(0, 3);
   const visionEnabled = (channel === 'facebook' && process.env.FACEBOOK_IMAGE_RECOGNITION_ENABLED !== 'false')
     || (channel === 'zalo' && process.env.ZALO_IMAGE_RECOGNITION_ENABLED !== 'false');
@@ -359,7 +417,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
         enabled: visionEnabled
       })
     : null;
-  const storedText = originalText || (mediaUrls.length ? '[Khách gửi hình ảnh sản phẩm]' : '');
+  let storedText = originalText || (mediaUrls.length ? '[Khách gửi hình ảnh sản phẩm]' : '');
   const buildProcessingText = customerText => (vision?.recognized && vision.searchText
     ? `${customerText || 'Khách gửi hình ảnh sản phẩm.'}\n\n[Internal image analysis: ${vision.searchText}]`
     : (customerText || 'Khách gửi hình ảnh sản phẩm và cần hỗ trợ nhận dạng.'));
@@ -422,7 +480,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
   await updateCustomerLearning(customer.id, conversation.id, intent, processingText);
 
   const recentMessages = await getRecentMessages(conversation.id, 12);
-  const history = enrichHistoryWithMediaContext(trimHistoryToActiveSession(recentMessages));
+  let history = enrichHistoryWithMediaContext(trimHistoryToActiveSession(recentMessages));
   let conversationContext = resolveConversationContext({
     userText: processingText,
     history,
@@ -518,6 +576,50 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     return { ok: true, skipped: 'staff_active', conversationId: conversation.id };
   }
 
+  // Merge a burst: wait until the customer has been quiet for the merge window; only the
+  // newest message's handler replies, once, to every customer message since the last reply.
+  let burstHasText = Boolean(originalText);
+  const mergeWindowMs = replyMergeWindowMs({ sendFn, testMode });
+  if (mergeWindowMs > 0) {
+    const latest = await waitForQuietConversation(conversation.id, inbound.id, mergeWindowMs);
+    if (!latest) {
+      logAiResponse({ channel, externalUserId, conversationId: conversation.id, inboundMessageId: inbound.id, intent, confidence, customerText: processingText, parsedCustomerMessage, skipped: 'merged_into_later_message' });
+      return { ok: true, skipped: 'merged', conversationId: conversation.id };
+    }
+    const freshMessages = await getRecentMessages(conversation.id, 20);
+    const burst = collectCustomerBurst(freshMessages);
+    if (!burst.length) {
+      // Staff (or another reply) answered while we were waiting.
+      logAiResponse({ channel, externalUserId, conversationId: conversation.id, inboundMessageId: inbound.id, intent, confidence, customerText: processingText, parsedCustomerMessage, skipped: 'answered_during_merge_wait' });
+      return { ok: true, skipped: 'answered_during_merge_wait', conversationId: conversation.id };
+    }
+    if (burst.length > 1) {
+      const merged = mergeBurstText(burst);
+      burstHasText = Boolean(merged.text);
+      originalText = merged.text;
+      storedText = merged.stored;
+      processingText = merged.processing;
+      ({ intent, confidence } = classifyIntent(processingText));
+      parsedCustomerMessage = parseCustomerMessage(processingText, {
+        sourceKey: source.sourceKey,
+        sourceName: source.sourceName,
+        sourceGroup: source.sourceGroup,
+        existingContext: conversation.conversation_context
+      });
+      history = enrichHistoryWithMediaContext(trimHistoryToActiveSession(freshMessages.slice(-12)));
+      conversationContext = resolveConversationContext({
+        userText: processingText,
+        history,
+        existingContext: conversation.conversation_context,
+        intent,
+        sourceKey: source.sourceKey,
+        sourceName: source.sourceName,
+        sourceGroup: source.sourceGroup,
+        parsedMessage: parsedCustomerMessage
+      });
+    }
+  }
+
   // Done only here: messages the AI stays silent on above need no model call.
   const understood = await understandCustomerMessage({ text: originalText, history });
   const customerLanguage = understood?.language || '';
@@ -545,7 +647,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     });
   }
   const freshCustomer = await getOrCreateCustomer(channel, externalUserId, enrichedCustomerAttrs);
-  const mediaRecognitionFailed = mediaUrls.length > 0 && !vision?.recognized;
+  const mediaRecognitionFailed = mediaUrls.length > 0 && !vision?.recognized && !burstHasText;
   const replyResult = mediaRecognitionFailed
     ? {
         reply: buildImageFallbackReply(vietnameseText),
@@ -869,6 +971,9 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
 }
 
 module.exports = {
+  collectCustomerBurst,
+  mergeBurstText,
+  replyMergeWindowMs,
   processIncoming,
   detectHandoff,
   normalizeCustomerReply,

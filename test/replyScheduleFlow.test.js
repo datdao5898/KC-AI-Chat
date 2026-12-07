@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { newDb, DataType } = require('pg-mem');
 
 // Real pipeline on an in-memory Postgres, with staff notifications captured.
+process.env.REPLY_MERGE_WINDOW_SECONDS = '0';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://test@localhost/test';
 process.env.AI_TRACE_LOG = 'false';
 const memoryDb = newDb();

@@ -4,6 +4,7 @@ const { newDb, DataType } = require('pg-mem');
 
 // Real pipeline on an in-memory Postgres with a scripted model, so the order of the
 // translate / answer / translate-back steps is what gets tested.
+process.env.REPLY_MERGE_WINDOW_SECONDS = '0';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://test@localhost/test';
 process.env.AI_TRACE_LOG = 'false';
 process.env.REPLY_JUDGE_ENABLED = 'false';

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { newDb, DataType } = require('pg-mem');
 
 // Real db/pipeline on an in-memory Postgres; Zalo's HTTP API and Lark are stubbed.
+process.env.REPLY_MERGE_WINDOW_SECONDS = '0';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://test@localhost/test';
 process.env.AI_TRACE_LOG = 'false';
 process.env.ZALO_OA_ACCESS_TOKEN = 'test-token';
@@ -118,4 +119,31 @@ test('the AI answers again once staff have been quiet for the pause window', asy
   assert.equal(result.skipped, undefined);
   assert.equal(result.deliveryStatus, 'sent');
   assert.equal(zaloApi.sent.at(-1), result.reply);
+});
+
+test('a burst of customer messages gets one merged reply', async () => {
+  process.env.REPLY_MERGE_WINDOW_SECONDS = '0.3';
+  try {
+    const sentBefore = zaloApi.sent.length;
+    const send = (text, id) => processIncoming({
+      channel: 'zalo',
+      externalUserId: 'user-d',
+      text,
+      externalMessageId: id,
+      raw: { recipient: { id: OA } },
+      sendFn: sendZaloMessage
+    });
+    const first = send('Shop ơi', 'cust-d-1');
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const second = send('Hotline', 'cust-d-2');
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+
+    assert.equal(firstResult.skipped, 'merged');
+    assert.equal(secondResult.deliveryStatus, 'sent');
+    assert.equal(zaloApi.sent.length, sentBefore + 1, 'one reply for both messages');
+    // pg-mem gives rows of one test the same timestamp, so compare the set, not the order.
+    assert.deepEqual((await messagesOf('user-d')).map(row => row.sender_type).sort(), ['ai', 'customer', 'customer']);
+  } finally {
+    process.env.REPLY_MERGE_WINDOW_SECONDS = '0';
+  }
 });

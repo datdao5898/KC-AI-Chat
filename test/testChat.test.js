@@ -4,6 +4,7 @@ const { newDb, DataType } = require('pg-mem');
 
 // Run the real pipeline against an in-memory Postgres; replies used here come from
 // deterministic rules, so no model call is made.
+process.env.REPLY_MERGE_WINDOW_SECONDS = '0';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://test@localhost/test';
 process.env.REPLY_JUDGE_ENABLED = 'false';
 process.env.LARK_ALERT_ENABLED = 'false';
