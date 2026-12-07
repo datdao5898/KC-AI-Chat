@@ -66,7 +66,7 @@ test('during staff hours the AI stays silent and staff are notified once per con
   await message('ok cảm ơn', 3);
   assert.equal(notifications.length, 1);
   assert.equal(newMessages.length, 2);
-  assert.match(newMessages[1].status, /staff is handling/);
+  assert.match(newMessages[1].status, /nhân viên đang xử lý/);
   const status = await dbModule.db.query('SELECT handoff_status FROM conversations');
   assert.equal(status.rows[0].handoff_status, 'in_progress');
 });
@@ -86,5 +86,5 @@ test('outside staff hours the AI replies as usual', async () => {
   const announced = newMessages.at(-1);
   assert.equal(announced.text, 'Hotline');
   assert.equal(announced.reply, result.reply);
-  assert.equal(announced.status, 'AI replied');
+  assert.equal(announced.status, 'AI đã trả lời');
 });

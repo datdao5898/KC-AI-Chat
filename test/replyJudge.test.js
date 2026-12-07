@@ -94,7 +94,7 @@ test('judge unavailable fallback does not force handoff', () => {
   assert.equal(result.approve, true);
   assert.equal(result.needsHandoff, false);
   assert.equal(result.confidence, 0.2);
-  assert.match(result.reason, /Judge unavailable/);
+  assert.match(result.reason, /AI chấm không chạy được/);
 });
 
 test('judge unavailable fallback hands off when REPLY_JUDGE_FAIL_CLOSED=true', () => {

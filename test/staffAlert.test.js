@@ -50,22 +50,22 @@ test('new message alert shows the customer message, AI reply and status', () => 
     externalUserId: 'user-1',
     customer: { name: 'Anh Tuấn', phone: '0900000000' },
     text: 'Còn hàng không?',
-    status: 'AI replied',
+    status: 'AI đã trả lời',
     reply: 'Dạ còn hàng ạ.',
     conversationId: 'conv-1',
     sourceName: 'KingCom Zalo'
   });
-  assert.match(message, /KingCom new message \(Zalo\)/);
-  assert.match(message, /Name: Anh Tuấn/);
+  assert.match(message, /KingCom - tin nhắn mới \(Zalo\)/);
+  assert.match(message, /Tên: Anh Tuấn/);
   assert.match(message, /"Còn hàng không\?"/);
-  assert.match(message, /Status: AI replied/);
-  assert.match(message, /AI reply:\n"Dạ còn hàng ạ\."/);
+  assert.match(message, /Trạng thái: AI đã trả lời/);
+  assert.match(message, /AI trả lời:\n"Dạ còn hàng ạ\."/);
   assert.match(message, /conversation=conv-1/);
 });
 
 test('new message alert omits the AI reply block when the AI stayed silent', () => {
   const message = formatNewMessageAlert({ channel: 'facebook', externalUserId: 'u', text: 'hi', status: 'Staff hours', conversationId: 'c' });
-  assert.doesNotMatch(message, /AI reply/);
+  assert.doesNotMatch(message, /AI trả lời/);
 });
 
 test('new message ping is sent once per conversation until it goes quiet', () => {

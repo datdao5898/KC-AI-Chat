@@ -451,7 +451,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
       skipped: 'auto_reply_off'
     });
     if (!testMode) {
-      announceNewMessage({ channel, externalUserId, customer, text: storedText, status: 'Auto-reply is off for this conversation, staff needs to reply', conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
+      announceNewMessage({ channel, externalUserId, customer, text: storedText, status: 'Hội thoại đã tắt AI tự trả lời, nhân viên cần trả lời', conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
     }
     return { ok: true, skipped: 'auto_reply_off', conversationId: conversation.id };
   }
@@ -491,7 +491,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     }
     // The staff alert covers the first message; later ones still reach Lark one by one.
     if (schedule.notifyStaff && (staffEngaged || alreadyAlerted)) {
-      announceNewMessage({ channel, externalUserId, customer, text: storedText, status: `${reason}${staffEngaged ? ' (staff is handling this conversation)' : ''}`, conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
+      announceNewMessage({ channel, externalUserId, customer, text: storedText, status: `${reason}${staffEngaged ? ' (nhân viên đang xử lý hội thoại này)' : ''}`, conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
     }
     return { ok: true, skipped: 'staff_hours', conversationId: conversation.id };
   }
@@ -514,7 +514,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
       parsedCustomerMessage,
       skipped: 'staff_active'
     });
-    announceNewMessage({ channel, externalUserId, customer, text: storedText, status: `Staff replied in the last ${staffActiveMinutes} minutes, AI stays silent`, conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
+    announceNewMessage({ channel, externalUserId, customer, text: storedText, status: `Nhân viên đã trả lời trong ${staffActiveMinutes} phút gần đây, AI không trả lời`, conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
     return { ok: true, skipped: 'staff_active', conversationId: conversation.id };
   }
 
@@ -739,7 +739,7 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
 
   // Handoff and delivery-failure alerts already notified staff about this message.
   if (!testMode && !handoff.needed && deliveryStatus !== 'failed') {
-    announceNewMessage({ channel, externalUserId, customer: freshCustomer, text: storedText, status: deliveryStatus === 'dry_run' ? 'AI replied (dry run, not delivered)' : 'AI replied', reply, conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
+    announceNewMessage({ channel, externalUserId, customer: freshCustomer, text: storedText, status: deliveryStatus === 'dry_run' ? 'AI đã trả lời (chạy thử, không gửi cho khách)' : 'AI đã trả lời', reply, conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
   }
 
   await saveMessage({

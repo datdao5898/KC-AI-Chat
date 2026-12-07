@@ -76,7 +76,8 @@ test('NewLite answers from its own policies, not the KingCom ones', () => {
   assert.doesNotMatch(returns.reply, /\[nội bộ\]|14 ngày/);
 
   const vat = buildPolicyAnswer({ userText: 'giá đã bao gồm VAT chưa', sourceKey: 'website/newlite', lang: 'vi', customerBrand: 'NewLite' });
-  assert.match(vat.reply, /đã bao gồm VAT/);
+  assert.match(vat.reply, /shop sẽ xác nhận rõ giá bán và thông tin VAT trước khi đặt hàng/);
+  assert.doesNotMatch(vat.reply, /đã bao gồm VAT/);
 });
 
 test('"Chính sách ..." headings and paragraph text are supported', () => {

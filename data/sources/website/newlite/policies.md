@@ -12,8 +12,10 @@ Các mục Thanh toán, Hóa đơn VAT, Giao hàng, Đổi trả, Hoàn tiền, 
 - Nếu anh/chị đã chuyển khoản mà chưa thấy xác nhận, anh/chị gửi giúp em ảnh giao dịch hoặc thông tin chuyển khoản để shop kiểm tra và xác nhận.
 
 ## Hóa đơn VAT
-- Giá niêm yết của tất cả sản phẩm NewLite đã bao gồm VAT, anh/chị không cần trả thêm VAT khi mua hàng.
-- NewLite hỗ trợ xuất hóa đơn VAT theo thông tin đơn hàng hợp lệ; anh/chị cung cấp tên công ty, mã số thuế, địa chỉ công ty và email nhận hóa đơn ngay khi đặt hàng.
+- NewLite có xuất hóa đơn VAT; anh/chị cung cấp đầy đủ thông tin xuất hóa đơn ngay khi đặt hàng để shop hỗ trợ.
+- Thông tin cần: tên công ty, mã số thuế, địa chỉ công ty và email nhận hóa đơn.
+- Về giá đã gồm VAT hay chưa: anh/chị cho shop biết sản phẩm cần mua, shop sẽ xác nhận rõ giá bán và thông tin VAT trước khi đặt hàng.
+- Thời gian xuất hóa đơn tùy quy trình xử lý của shop; hoàn tất xong hóa đơn sẽ được gửi đến thông tin anh/chị đã cung cấp.
 
 ## Giao hàng
 - NewLite giao hàng trên phạm vi toàn quốc, hợp tác với các đơn vị vận chuyển uy tín.

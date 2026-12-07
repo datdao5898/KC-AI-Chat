@@ -124,45 +124,60 @@ function formatNewMessageAlert({ channel, externalUserId, customer, text, status
   const phone = String(customer?.phone || '').trim();
   const email = String(customer?.email || '').trim();
   const contactLine = [
-    name ? `Name: ${name}` : '',
-    phone ? `Phone: ${phone}` : '',
+    name ? `Tên: ${name}` : '',
+    phone ? `SĐT: ${phone}` : '',
     email ? `Email: ${email}` : '',
-    customer?.company_name ? `Company: ${customer.company_name}` : '',
-    customer?.tax_code ? `Tax code: ${customer.tax_code}` : ''
+    customer?.company_name ? `Công ty: ${customer.company_name}` : '',
+    customer?.tax_code ? `MST: ${customer.tax_code}` : ''
   ].filter(Boolean).join('\n');
   const replyText = String(reply || '').trim();
 
-  return `KingCom new message (${CHANNEL_LABELS[channel] || channel})
+  return `KingCom - tin nhắn mới (${CHANNEL_LABELS[channel] || channel})
 
-Source: ${sourceName || sourceKey || CHANNEL_LABELS[channel] || channel}
-Customer: ${externalUserId}
+Nguồn: ${sourceName || sourceKey || CHANNEL_LABELS[channel] || channel}
+Khách: ${externalUserId}
 ${contactLine ? `${contactLine}\n` : ''}
-Customer message:
+Tin nhắn của khách:
 "${text}"
 
-Status: ${status}${replyText ? `\n\nAI reply:\n"${replyText}"` : ''}
+Trạng thái: ${status}${replyText ? `\n\nAI trả lời:\n"${replyText}"` : ''}
 
-Dashboard:
+Xem hội thoại:
 ${buildDashboardUrl(conversationId)}`;
 }
 
-function formatAlert({ channel, externalUserId, intent, reason, text, conversationId, sourceGroup, sourceName, sourceKey }) {
-  const sourceLine = [sourceGroup ? `Source group: ${sourceGroup}` : '', sourceName ? `Source name: ${sourceName}` : '', sourceKey ? `Source key: ${sourceKey}` : ''].filter(Boolean).join('\n');
-  return `KingCom needs staff support
+const INTENT_LABELS = {
+  greeting: 'chào hỏi',
+  general: 'hỏi chung',
+  product_search: 'tìm sản phẩm',
+  product_specs: 'thông số sản phẩm',
+  price: 'hỏi giá',
+  buy: 'muốn mua',
+  order: 'đơn hàng',
+  warranty: 'bảo hành/chính sách',
+  human: 'gặp nhân viên',
+  customer_info: 'thông tin khách',
+  store_info: 'thông tin cửa hàng',
+  catalog_info: 'danh mục sản phẩm'
+};
 
-Channel: ${channel}
-Customer: ${externalUserId}
-Intent: ${intent || 'unknown'}
-Reason: ${reason}
+function formatAlert({ channel, externalUserId, intent, reason, text, conversationId, sourceGroup, sourceName, sourceKey }) {
+  const sourceLine = [sourceName ? `Nguồn: ${sourceName}` : '', sourceKey ? `Mã nguồn: ${sourceKey}` : ''].filter(Boolean).join('\n');
+  return `KingCom - cần nhân viên hỗ trợ
+
+Kênh: ${CHANNEL_LABELS[channel] || channel}
+Khách: ${externalUserId}
+Khách đang hỏi: ${INTENT_LABELS[intent] || intent || 'chưa rõ'}
+Lý do: ${reason}
 ${sourceLine ? `\n${sourceLine}` : ''}
 
-Customer message:
+Tin nhắn của khách:
 "${text}"
 
-Dashboard:
+Xem hội thoại:
 ${buildDashboardUrl(conversationId)}
 
-Tip: check products/FAQ data, reply manually, or update knowledge if something is missing.`;
+Gợi ý: kiểm tra dữ liệu sản phẩm/FAQ, trả lời khách thủ công, hoặc bổ sung dữ liệu nếu còn thiếu.`;
 }
 
 async function notifyNewMessage(payload) {

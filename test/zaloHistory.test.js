@@ -102,7 +102,7 @@ test('the AI stays silent while staff are chatting and only alerts Lark', async 
   });
   assert.equal(result.skipped, 'staff_active');
   assert.equal(zaloApi.sent.length, sentBefore, 'nothing sent to the customer');
-  assert.match(newMessages.at(-1).status, /Staff replied in the last 30 minutes/);
+  assert.match(newMessages.at(-1).status, /Nhân viên đã trả lời trong 30 phút gần đây/);
 });
 
 test('the AI answers again once staff have been quiet for the pause window', async () => {

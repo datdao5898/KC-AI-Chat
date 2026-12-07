@@ -12,7 +12,8 @@ Các mục Thanh toán, Hóa đơn VAT, Giao hàng, Đổi trả, Hoàn tiền, 
 - Nếu thanh toán online bị lỗi, anh/chị thử lại sau ít phút hoặc chọn cách thanh toán khác; nếu vẫn lỗi, anh/chị gửi giúp em ảnh màn hình.
 
 ## Hóa đơn VAT
-- Giá bán đã bao gồm VAT và bên em có xuất hóa đơn VAT.
+- Bên em có xuất hóa đơn VAT.
+- Về giá đã gồm VAT hay chưa: anh/chị cho bên em biết sản phẩm cần mua, bên em sẽ xác nhận rõ giá bán và thông tin VAT trước khi đặt hàng.
 - Để xuất hóa đơn, anh/chị cung cấp tên công ty, mã số thuế, địa chỉ công ty và email nhận hóa đơn, tốt nhất là ngay khi đặt hàng.
 - Thời gian xuất hóa đơn tùy quy trình xử lý; xuất xong bên em gửi về email anh/chị cung cấp.
 

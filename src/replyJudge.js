@@ -247,7 +247,7 @@ function buildLocalJudgeFallback(payload = {}) {
       approve: false,
       inferredCustomerNeed: '',
       riskType: 'format_issue',
-      reason: 'Judge unavailable and local checks found a repeated phone request for an already-known customer phone number.',
+      reason: 'AI chấm không chạy được; kiểm tra tại chỗ thấy câu trả lời xin lại số điện thoại khách đã cung cấp.',
       severity: 'medium',
       confidence: 0.35,
       needsHandoff: true,
@@ -275,7 +275,7 @@ function buildLocalJudgeFallback(payload = {}) {
         approve: false,
         inferredCustomerNeed: '',
         riskType: 'wrong_product',
-        reason: 'Judge unavailable and local checks found a reply that drifted away from the current product context.',
+        reason: 'AI chấm không chạy được; kiểm tra tại chỗ thấy câu trả lời lệch khỏi sản phẩm khách đang hỏi.',
         severity: 'high',
         confidence: 0.75,
         needsHandoff: true,
@@ -291,7 +291,7 @@ function buildLocalJudgeFallback(payload = {}) {
       approve: false,
       inferredCustomerNeed: '',
       riskType: 'judge_unavailable',
-      reason: `Judge unavailable, handing off instead of sending an unchecked draft: ${payload?.reason || ''}`.trim(),
+      reason: `AI chấm không chạy được, chuyển nhân viên thay vì gửi câu chưa kiểm tra: ${payload?.reason || ''}`.trim(),
       severity: 'medium',
       confidence: 0.2,
       needsHandoff: true,
@@ -305,7 +305,7 @@ function buildLocalJudgeFallback(payload = {}) {
     approve: true,
     inferredCustomerNeed: '',
     riskType: 'format_issue',
-    reason: `Judge unavailable, using draft reply after compact local checks: ${payload?.reason || ''}`.trim(),
+    reason: `AI chấm không chạy được, gửi bản nháp sau khi kiểm tra tại chỗ: ${payload?.reason || ''}`.trim(),
     severity: 'low',
     confidence: 0.2,
     needsHandoff: false,
@@ -362,7 +362,7 @@ function buildJudgePrompt({
     '  "approve": true or false,',
     '  "inferredCustomerNeed": "what the customer is asking now",',
     '  "riskType": "ok" | "wrong_product" | "wrong_brand" | "lost_context" | "unsupported_claim" | "policy_risk" | "tone_issue" | "language_issue" | "format_issue" | "unsafe_to_answer",',
-    '  "reason": "short reason",',
+    '  "reason": "short reason, written in Vietnamese (staff read it)",',
     '  "severity": "low" | "medium" | "high",',
     '  "confidence": 0 to 1,',
     '  "needsHandoff": true or false,',
@@ -440,7 +440,7 @@ function normalizeJudgeResult(parsed, fallbackReply = '') {
   const approve = asBool(data.approve, false);
   const needsHandoff = asBool(data.needsHandoff, !approve);
   const confidence = Math.max(0, Math.min(1, asNumber(data.confidence, approve ? 0.8 : 0.5)));
-  const reason = String(data.reason || '').trim() || (approve ? 'Approved by judge' : 'Rejected by judge');
+  const reason = String(data.reason || '').trim() || (approve ? 'AI chấm duyệt' : 'AI chấm không duyệt');
   const severity = normalizeSeverity(data.severity);
   let correctedReply = String(data.correctedReply || '').trim() || (!approve ? String(fallbackReply || '').trim() : '');
   const inferredCustomerNeed = String(data.inferredCustomerNeed || data.customerNeed || '').trim();
@@ -451,7 +451,7 @@ function normalizeJudgeResult(parsed, fallbackReply = '') {
   let finalReason = reason;
   if (!approve && correctedReply && correctedSimilarity >= 0.9) {
     correctedReply = '';
-    finalReason = `${reason} Corrected reply was too similar to rejected draft.`;
+    finalReason = `${reason} Câu sửa lại gần giống bản nháp bị chặn.`;
   }
 
   return {
