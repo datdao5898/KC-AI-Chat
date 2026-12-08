@@ -97,6 +97,8 @@ function applyLinkedVariant(product = {}, text = '') {
     stock_hn: '',
     variants: variantDescription(variant),
     selected_variant: title,
+    // The other variants stay quotable ("if you only need one set, One set is 99.000đ").
+    all_variants: product.variants || '',
     base_product_name: baseName,
     base_product_sku: product.sku || ''
   };

@@ -60,8 +60,10 @@ test('the reply judge sees every variant, or the one the link selects', () => {
   const all = buildJudgePrompt({ userText: 'bản two set giá bao nhiêu', reply: 'x', ragProducts: [catalogRow] });
   assert.match(all, /Two set S6-FLM-26 \| SKU FTADW \| giá 119\.000đ/);
   const chosen = buildJudgePrompt({ userText: TELESIN_LINK, reply: 'x', ragProducts: [applyLinkedVariant(catalogRow, TELESIN_LINK)] });
-  assert.match(chosen, /link selects this variant: Two set S6-FLM-26/);
+  assert.match(chosen, /selects this variant: Two set S6-FLM-26/);
   assert.match(chosen, /Price: 119000/);
+  assert.match(chosen, /primary SKU FTADV/);
+  assert.match(chosen, /One set S6-FLM-25 \| SKU FTADV \| giá 99\.000đ/);
 });
 
 test('a variant id in a link is not read as a price', () => {

@@ -121,15 +121,16 @@ function summarizeProducts(ragProducts = [], includeDescriptions = false) {
       .join('; ');
     // Price above is the primary variant's; a reply quoting another variant (Two set, Combo,
     // a lens mount) was judged as an invented price and "corrected" to the wrong one.
-    const variants = compactText(product.variants || '', 700);
+    const variants = compactText(product.all_variants || product.variants || '', 700);
     return [
       `${index + 1}. ${name}`,
       sku ? `SKU: ${sku}` : '',
       brand ? `Brand/category: ${brand}` : '',
       price ? `Price: ${price}` : '',
       product.selected_variant
-        ? `The customer's link selects this variant: ${product.selected_variant} (SKU, price and stock above are this variant's)`
-        : (variants ? `Variants (each with its own SKU and price; a reply may quote any of them): ${variants}` : ''),
+        ? `The customer's link (?variant=) selects this variant: ${product.selected_variant}. SKU, price and stock above are this variant's; the product's primary SKU ${product.base_product_sku || '(none)'} in the conversation context is the same product, not a different one`
+        : '',
+      variants ? `Variants (each with its own SKU and price; a reply may quote any of them): ${variants}` : '',
       `Stock status (synced from inventory, no quantities): ${stockStatusText(product)}`,
       url ? `Link: ${url}` : '',
       description ? `Catalog description/specifications: ${description}` : '',
