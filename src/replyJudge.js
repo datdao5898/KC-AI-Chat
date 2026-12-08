@@ -152,9 +152,13 @@ function summarizeWebSources(webSources = []) {
   }).join('\n');
 }
 
+// The same messages the reply was written from (the pipeline passes up to 12 of the active
+// session). With only 6 the judge rejected replies built on earlier turns, e.g. an order staff
+// had confirmed before, as invented (week of 2026-12-01).
+const JUDGE_HISTORY_MESSAGES = 12;
+
 function summarizeHistory(history = []) {
-  // Long enough to see what the latest message refers to, such as invoice details sent just before.
-  return (history || []).slice(-6).map(message => {
+  return (history || []).slice(-JUDGE_HISTORY_MESSAGES).map(message => {
     const sender = message.sender_type || message.senderType || 'unknown';
     const text = compactText(message.text || '', 500);
     const createdAt = message.created_at || message.createdAt || '';
@@ -184,17 +188,26 @@ function summarizeConversationContext(context = {}) {
   });
 }
 
+// Keeps line breaks so headings and bullet lists stay readable.
+function knowledgeText(text, maxChars) {
+  const value = String(text || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  if (value.length <= maxChars) return value;
+  return `${value.slice(0, Math.max(0, maxChars - 20)).trim()} ...[truncated]`;
+}
+
+// Always the whole policy and FAQ of the source: replies mention shipping, COD, Grab or opening
+// hours in answers to other questions ("Mình ở tỉnh á"), and without them the judge called those
+// facts invented. The section the customer asks about comes first.
 function summarizeTrustedKnowledge(sourceKey = '', userText = '', intent = '') {
-  // Give the judge the exact policy section the customer asks about, not a truncated file head.
   const topic = detectPolicyTopic(userText, intent);
   const section = topic ? policySectionText(sourceKey, topic.id) : '';
-  if (section) return `Policy section "${topic.label}" (verbatim):\n${section}`;
-  const faq = compactText(loadTextFile('faq.md', { sourceKey }), 350);
-  const policies = compactText(loadTextFile('policies.md', { sourceKey }), 500);
+  const policies = knowledgeText(loadTextFile('policies.md', { sourceKey }), 9000);
+  const faq = knowledgeText(loadTextFile('faq.md', { sourceKey }), 15000);
   return [
-    faq ? `FAQ: ${faq}` : '',
-    policies ? `Policies: ${policies}` : ''
-  ].filter(Boolean).join('\n');
+    section ? `Policy section the customer asks about, "${topic.label}" (verbatim):\n${section}` : '',
+    policies ? `Policies (full):\n${policies}` : '',
+    faq ? `FAQ (full):\n${faq}` : ''
+  ].filter(Boolean).join('\n\n');
 }
 
 function buildSafeUnavailableReply(payload = {}) {
@@ -349,11 +362,7 @@ function buildJudgePrompt({
   const productsText = summarizeProducts(ragProducts, /product_specs/i.test(aiSource));
   const webSourcesText = summarizeWebSources(webSources);
   const contextText = summarizeConversationContext(conversationContext);
-  const needsTrustedKnowledge = /store_info|warranty|policy|invoice/i.test(String(intent || ''))
-    || aiSource === 'provider_policy'
-    || !!detectPolicyTopic(userText)
-    || /\b(full vat|vat|hoa don|xuat hoa don|xuat vat|bao hanh|doi tra|chinh sach|invoice)\b/i.test(String(userText || ''));
-  const trustedSourceKnowledge = needsTrustedKnowledge ? summarizeTrustedKnowledge(sourceKey, userText, intent) : '';
+  const trustedSourceKnowledge = summarizeTrustedKnowledge(sourceKey, userText, intent);
   const validationText = validation?.ok === false
     ? `Previous rule validator rejected the draft reply: ${validation.reason || 'unknown reason'}`
     : 'Previous rule validator approved the draft reply.';
@@ -391,6 +400,7 @@ function buildJudgePrompt({
       ? `System action: this conversation IS being handed over to ${expectedBrand} staff now (${handoff.reason || 'staff follow-up'}). A draft saying staff were notified / will check is true, not an unsupported claim.`
       : 'System action: no staff handoff is planned for this message.',
     `Customer profile: phone already provided = ${customer?.phone ? 'yes' : 'no'}`,
+    `Summary of this customer's earlier conversation (older than the recent messages below; facts in it, such as an order staff confirmed, are supported): ${compactText(customer?.profile_summary || '', 2000) || '(none)'}`,
     `Customer invoice details on file: ${[customer?.company_name, customer?.tax_code ? `tax code ${customer.tax_code}` : ''].filter(Boolean).join(', ') || '(none)'}. A tax code is not a phone number and a company name is not the customer's name.`,
     '',
     'Latest customer message:',
@@ -410,7 +420,7 @@ function buildJudgePrompt({
     'Official web sources used for product guidance (compact):',
     webSourcesText || '(none)',
     '',
-    'Trusted FAQ and policy knowledge for this source (compact):',
+    'Trusted FAQ and policy knowledge for this source (facts in the draft that match it are supported):',
     trustedSourceKnowledge || '(none)',
     '',
     'Verified store contact info (the ONLY allowed addresses, hotlines and phone numbers):',

@@ -85,7 +85,33 @@ test('judge prompt uses compact context and active product state', () => {
   assert.match(prompt, /Conversation context state:/);
   assert.match(prompt, /May Tao Khoi Cam Tay Lensgo Smoke B/);
   assert.match(prompt, /\[truncated\]/);
-  assert.ok(prompt.length < 12000);
+  // The source's full policy and FAQ are included on purpose (see the next test); the rest stays compact.
+  const knowledgeStart = prompt.indexOf('Trusted FAQ and policy knowledge');
+  const knowledgeEnd = prompt.indexOf('Verified store contact info');
+  assert.ok(prompt.length - (knowledgeEnd - knowledgeStart) < 16000);
+  assert.ok(prompt.length < 45000);
+});
+
+// Week of 2026-12-01: the judge saw 6 messages and the policy only for policy questions, and
+// called "giao tỉnh 3-5 ngày, COD" in an answer to "Mình ở tỉnh á", or an order staff confirmed
+// 8 messages earlier, invented.
+test('judge sees the 12 recent messages, the earlier-conversation summary and the full policy', () => {
+  const history = Array.from({ length: 12 }, (_, index) => ({
+    sender_type: index % 2 ? 'staff' : 'customer',
+    text: index === 0 ? 'NV: em chốt đơn Tiny 3 Lite giao Tân Bình nhé' : `tin ${index}`
+  }));
+  const prompt = buildJudgePrompt({
+    userText: 'Mình ở tỉnh á',
+    reply: 'Dạ tỉnh thì giao 3-5 ngày, có COD ạ',
+    history,
+    sourceKey: 'website/kingcom',
+    customer: { profile_summary: 'Khách đã đặt Tiny 3 Lite hôm 05/12' }
+  });
+  assert.match(prompt, /chốt đơn Tiny 3 Lite/);
+  assert.match(prompt, /Khách đã đặt Tiny 3 Lite hôm 05\/12/);
+  assert.match(prompt, /Policies \(full\):/);
+  assert.match(prompt, /FAQ \(full\):/);
+  assert.match(prompt, /COD/);
 });
 
 test('judge unavailable fallback does not force handoff', () => {
