@@ -224,3 +224,19 @@ test('local judge allows different catalog models for an alternative product req
   assert.equal(result.approve, true);
   assert.equal(result.needsHandoff, false);
 });
+
+// Week of 2026-12-01: the judge saw 5 of the 12 products the reply was written from, without
+// descriptions, and called the 6th (Ulanzi BT03 cart) and description facts invented.
+test('judge sees every product the reply saw, with its description', () => {
+  const ragProducts = Array.from({ length: 12 }, (_, index) => ({
+    name: index === 7 ? 'Xe đẩy chụp ảnh Ulanzi BT03' : `San pham ${index}`,
+    price: '4490000',
+    description: index === 7 ? 'Chất liệu PU chống thấm, lót xốp chống va đập, có bánh xe' : 'mo ta'
+  }));
+  const prompt = buildJudgePrompt({ userText: 'Xe', reply: 'x', ragProducts, aiSource: 'provider' });
+  assert.match(prompt, /Xe đẩy chụp ảnh Ulanzi BT03/);
+  assert.match(prompt, /PU chống thấm/);
+  assert.match(prompt, /12\. San pham 11/);
+  const long = buildJudgePrompt({ userText: 'tải trọng', reply: 'x', ragProducts: [{ name: 'Zeapon Micro 3 E500', description: `${'a '.repeat(600)}tải trọng ngang lên đến 12kg` }] });
+  assert.match(long, /tải trọng ngang lên đến 12kg/);
+});

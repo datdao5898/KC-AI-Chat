@@ -103,17 +103,24 @@ function compactText(text, maxChars = 800) {
   return `${value.slice(0, Math.max(0, maxChars - 20)).trim()} ...[truncated]`;
 }
 
-function summarizeProducts(ragProducts = [], includeDescriptions = false) {
-  // Show every product the reply may list (category replies list 3), or the judge flags the rest as invented.
-  return (ragProducts || []).slice(0, 5).map((product, index) => {
+// The judge gets the products and descriptions the reply was written from (rag.buildContext:
+// up to 12 products, descriptions of 800 characters, 3500 for a spec question). With the first
+// 5 products and no descriptions it called true facts invented: the Ulanzi BT03 cart in
+// product 6, a Zeapon E500 spec from its description (week of 2026-12-01).
+const JUDGE_MAX_PRODUCTS = 12;
+const JUDGE_DESCRIPTION_CHARS = 800;
+const JUDGE_SPEC_DESCRIPTION_CHARS = 3500;
+
+function summarizeProducts(ragProducts = [], specsQuestion = false) {
+  const products = (ragProducts || []).slice(0, JUDGE_MAX_PRODUCTS);
+  const descriptionChars = specsQuestion || products.length === 1 ? JUDGE_SPEC_DESCRIPTION_CHARS : JUDGE_DESCRIPTION_CHARS;
+  return products.map((product, index) => {
     const name = product.name || product.title || product.sku || `Product ${index + 1}`;
     const price = product.price || product.gia || product.compare_at_price || '';
     const url = product.url || product.link || product.product_url || '';
     const sku = product.sku || '';
     const brand = product.brand || product.vendor || product.category || '';
-    const description = includeDescriptions
-      ? compactText(product.description || product.content || product.details || '', 240)
-      : '';
+    const description = compactText(product.description || product.content || product.details || '', descriptionChars);
     // The spec table usually sits after the first 240 characters of the description, so a
     // reply listing it ("Tải trọng tối đa: 1,5kg") was judged as invented.
     const specTable = extractCatalogSpecTable(product)
@@ -409,7 +416,7 @@ function buildJudgePrompt({
     'Recent conversation (compact):',
     historyText || '(empty)',
     '',
-    'Catalog products returned by retrieval (top matches only):',
+    'Catalog products the reply was written from (names, prices, stock, links and description facts in the draft that match them are supported):',
     productsText || '(none)',
     ...(agentEvidence ? [
       '',
