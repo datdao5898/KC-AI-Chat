@@ -426,7 +426,8 @@ function requestedPriceExtremes(query) {
 }
 
 function extractExactPrice(query) {
-  const matches = String(query || '').match(/\d{1,3}(?:[.,]\d{3})+|\d{5,}/g) || [];
+  // Numbers inside a link (?variant=1158320616) are ids, not prices.
+  const matches = String(query || '').replace(/https?:\/\/\S+/gi, ' ').match(/\d{1,3}(?:[.,]\d{3})+|\d{5,}/g) || [];
   const prices = matches.map(v => parsePriceNumber(v)).filter(v => v >= 10000);
   return prices[0] || null;
 }

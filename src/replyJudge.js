@@ -119,11 +119,17 @@ function summarizeProducts(ragProducts = [], includeDescriptions = false) {
     const specTable = extractCatalogSpecTable(product)
       .map(row => (row.value ? `${row.label}: ${row.value}` : row.label))
       .join('; ');
+    // Price above is the primary variant's; a reply quoting another variant (Two set, Combo,
+    // a lens mount) was judged as an invented price and "corrected" to the wrong one.
+    const variants = compactText(product.variants || '', 700);
     return [
       `${index + 1}. ${name}`,
       sku ? `SKU: ${sku}` : '',
       brand ? `Brand/category: ${brand}` : '',
       price ? `Price: ${price}` : '',
+      product.selected_variant
+        ? `The customer's link selects this variant: ${product.selected_variant} (SKU, price and stock above are this variant's)`
+        : (variants ? `Variants (each with its own SKU and price; a reply may quote any of them): ${variants}` : ''),
       `Stock status (synced from inventory, no quantities): ${stockStatusText(product)}`,
       url ? `Link: ${url}` : '',
       description ? `Catalog description/specifications: ${description}` : '',

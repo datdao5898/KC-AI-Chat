@@ -906,7 +906,8 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
       name: p.name || p.title || '',
       sku: p.sku || '',
       price: p.price || p.gia || '',
-      url: p.url || p.link || p.product_url || ''
+      url: p.url || p.link || p.product_url || '',
+      ...(p.selected_variant ? { variant: p.selected_variant } : {})
     })),
     sourceGroup: source.sourceGroup,
     sourceKey: source.sourceKey,

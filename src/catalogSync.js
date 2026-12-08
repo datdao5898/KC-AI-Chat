@@ -25,7 +25,7 @@ const SKIPPED_COLLECTION = /(sale|flash|khuyen-mai|uu-dai|deal|black-friday|out-
 const HEADERS = [
   'sku', 'name', 'vendor', 'category', 'collections', 'price', 'compare_at_price',
   'inventory_quantity', 'availability', 'url', 'variants', 'description', 'tags',
-  'ai_summary', 'updated_at'
+  'ai_summary', 'updated_at', 'variant_data'
 ];
 
 const running = new Set();
@@ -205,6 +205,17 @@ function mapProduct(product, storeUrl, collectionsByProduct, previousBySku, prev
     availability: variants.some(variant => variant.available) ? 'in_stock' : 'out_of_stock',
     url,
     variants: variantsText,
+    // Variant ids, so a link with ?variant=<id> gets that variant's price (productVariant.js).
+    variant_data: realVariants.length > 1
+      ? JSON.stringify(realVariants.map(variant => ({
+        id: variant.id,
+        title: variant.title || '',
+        sku: variant.sku || '',
+        price: priceText(variant.price),
+        compare_at_price: priceText(variant.compare_at_price),
+        available: variant.available !== false
+      })))
+      : '',
     description,
     tags: [product.product_type, ...String(product.tags || '').split(',')].map(value => String(value || '').trim()).filter(Boolean).join('; '),
     ai_summary: previous.ai_summary || '',

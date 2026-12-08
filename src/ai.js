@@ -25,6 +25,7 @@ const {
 } = require('./sourceRegistry');
 const { answerProductGuidanceFromWeb, answerProductSpecsFromWeb } = require('./webGuidance');
 const { readProductPageContext } = require('./productPageReader');
+const { applyLinkedVariant, applyLinkedVariants, linkedVariantNote } = require('./productVariant');
 const { chatCompletion } = require('./llmClient');
 const { extractCustomerInfo, hasPhoneNumber, isPhoneCorrection } = require('./customerInfo');
 const { currentMessageLanguage } = require('./messageLanguage');
@@ -1110,7 +1111,9 @@ function requestedQuantity(userText = '') {
 
 function buildDirectPriceReply(userText, options = {}) {
   const exactPrice = extractExactPrice(userText);
-  const looksLikeExactPriceQuestion = exactPrice && /(là|la|sản phẩm|san pham|mức giá|muc gia|giá|gia)/i.test(String(userText || ''));
+  // Words of a link's slug ("...-lam-dep") are not the customer's words.
+  const textWithoutLinks = String(userText || '').replace(/https?:\/\/\S+/gi, ' ');
+  const looksLikeExactPriceQuestion = exactPrice && /(là|la|sản phẩm|san pham|mức giá|muc gia|giá|gia)/i.test(textWithoutLinks);
   if (looksLikeExactPriceQuestion && !isPriceExtremeQuery(userText)) {
     const matches = findProductsByExactPrice(userText, 5, options);
     if (matches.length) {
@@ -1141,7 +1144,7 @@ function buildDirectPriceReply(userText, options = {}) {
       products: [],
       conversationContext: options.conversationContext || {},
       sourceKey: options.sourceKey || ''
-    }).slice(0, 1);
+    }).slice(0, 1).map(product => applyLinkedVariant(product, userText));
     if (matchedProducts.length) {
       const product = matchedProducts[0];
       const stock = branchStockSentence(product);
@@ -3442,6 +3445,10 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       conversationContext: clarificationContext
     });
   }
+  // A link naming a variant (?variant=<id>) is answered with that variant's price and stock.
+  products = applyLinkedVariants(products, userText);
+  const variantNote = linkedVariantNote(products);
+  if (variantNote) context = [variantNote, context].filter(Boolean).join('\n\n');
   const productPageContext = productUrlQuestion
     ? await readProductPageContext(userText, { products })
     : { ok: false, skipped: 'no_product_url' };
