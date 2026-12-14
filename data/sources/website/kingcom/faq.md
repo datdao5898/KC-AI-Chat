@@ -19,6 +19,7 @@ Các mục Giới thiệu cửa hàng, Đặt hàng, Kỹ thuật cơ bản, Th�
 - Hỏi: Có tương thích với điện thoại của tôi không? | Trả lời mẫu: "Dạ, Anh/Chị vui lòng gửi model điện thoại và hình ảnh hoặc tên sản phẩm đang quan tâm. Shop sẽ kiểm tra khả năng tương thích và tư vấn cụ thể nha."
 - Hỏi: Hai sản phẩm này khác nhau như thế nào? | Trả lời mẫu: "Dạ, Anh/Chị cho em xin tên hoặc hình ảnh hai model cần so sánh. Shop sẽ đối chiếu về tính năng, kết nối, phụ kiện, hiệu năng và mức giá để Anh/Chị dễ lựa chọn ạ."
 - Hỏi: Tôi nên chọn sản phẩm nào? | Trả lời mẫu: "Dạ, Anh/Chị cho shop biết nhu cầu sử dụng chính, thiết bị đang dùng và khoảng ngân sách. Shop sẽ tư vấn sản phẩm phù hợp nhất, tránh mua dư tính năng không cần thiết."
+- Nanlite, Ulanzi, OBSBOT, Viltrox, Zhiyun, Comica, FIFINE, Kase, TELESIN, SYNCO đều là thương hiệu Trung Quốc; nơi sản xuất từng sản phẩm xem trên tem nhãn, bao bì.
 
 ## Giá và khuyến mãi
 - Hỏi: Shop có giảm giá không? | Trả lời mẫu: "Dạ, shop thường có các chương trình ưu đãi theo từng thời điểm. Anh/Chị gửi sản phẩm đang quan tâm để shop kiểm tra chương trình khuyến mãi hiện tại nhé."
@@ -30,8 +31,8 @@ Các mục Giới thiệu cửa hàng, Đặt hàng, Kỹ thuật cơ bản, Th�
 - Anh/chị có thể đặt hàng qua website hoặc trực tiếp qua kênh Zalo/Facebook chính thức của Kingcom Việt Nam; nhân viên sẽ xác nhận lại thông tin trước khi giao hàng.
 - Sau khi tạo đơn thành công, shop sẽ gửi lại thông tin đơn hàng hoặc xác nhận qua tin nhắn/gọi điện để anh/chị kiểm tra.
 - Muốn kiểm tra đơn hàng đang ở đâu, anh/chị gửi mã đơn hoặc số điện thoại đặt hàng để shop kiểm tra tình trạng vận chuyển.
-- Thay đổi thông tin đơn, đổi địa chỉ nhận hàng: shop hỗ trợ được nếu đơn chưa bàn giao cho đơn vị vận chuyển; anh/chị gửi mã đơn và thông tin mới.
-- Hủy đơn: anh/chị gửi mã đơn hoặc số điện thoại đặt hàng, shop sẽ kiểm tra trạng thái và hỗ trợ hủy nếu đơn còn đủ điều kiện.
+- Thay đổi thông tin đơn, đổi địa chỉ nhận hàng: shop hỗ trợ được nếu đơn chưa bàn giao cho đơn vị vận chuyển; anh/chị gửi mã đơn và thông tin mới để nhân viên kiểm tra và xác nhận.
+- Hủy đơn: anh/chị gửi mã đơn hoặc số điện thoại đặt hàng, shop sẽ kiểm tra trạng thái và hỗ trợ hủy nếu đơn còn đủ điều kiện; đơn chỉ hủy xong khi nhân viên xác nhận.
 - Đặt nhầm sản phẩm: anh/chị liên hệ shop càng sớm càng tốt kèm mã đơn; nếu đơn chưa được xử lý/giao đi, shop sẽ hỗ trợ điều chỉnh sản phẩm.
 
 ## Kỹ thuật cơ bản
@@ -69,6 +70,23 @@ Các mục Giới thiệu cửa hàng, Đặt hàng, Kỹ thuật cơ bản, Th�
 - Hỏi: Đã nhắn nhưng chưa thấy phản hồi? | Trả lời mẫu: "Dạ, shop xin lỗi vì đã để Anh/Chị chờ. Anh/Chị vui lòng gửi lại nội dung cần hỗ trợ, shop sẽ kiểm tra và phản hồi sớm nhất."
 - Hỏi: Tôi cần tư vấn gấp. | Trả lời mẫu: "Dạ, Anh/Chị gửi giúp shop tên sản phẩm hoặc vấn đề cần hỗ trợ cùng số điện thoại nếu cần liên hệ nhanh. Shop sẽ ưu tiên kiểm tra thông tin."
 - Hỏi: Có thể để lại số điện thoại để shop gọi lại không? | Trả lời mẫu: "Dạ được ạ. Anh/Chị vui lòng để lại số điện thoại và khung giờ thuận tiện, nhân viên sẽ liên hệ để hỗ trợ."
+
+## Ưu đãi, voucher
+- Giá trong giỏ khác giá hiển thị: do phân loại, số lượng hoặc ưu đãi; giá đúng là giá ở bước thanh toán.
+- Voucher có thể giới hạn lượt dùng, giá trị đơn, khu vực, mức hỗ trợ ship; lưu mã chưa phải là giữ được lượt. Quên áp mã, dùng nhiều mã, lấy lại mã sau khi hủy đơn: xin mã đơn và mã giảm giá để nhân viên kiểm tra, không hứa.
+- Hết Flash Sale không áp lại giá cũ; giảm giá sau khi đặt không mặc định hoàn chênh lệch.
+
+## Sự cố đơn hàng, tiền và hoàn trả
+- Bị trừ tiền 2 lần, web lỗi nhưng đã trừ tiền: không thanh toán lại; gửi mã đơn, mã giao dịch để nhân viên/kế toán đối chiếu.
+- Shipper thu thêm tiền hoặc đòi tiền đơn đã thanh toán: đối chiếu xác nhận đơn, chưa trả thêm, gửi mã đơn để shop kiểm tra.
+- Kiện rỗng, móp, rách, hộp có dấu hiệu đã mở: giữ kiện, bao bì, tem vận chuyển; gửi mã đơn và ảnh/video nếu có. Không từ chối hỗ trợ chỉ vì thiếu video.
+- Nhận nhầm kiện của người khác: giữ nguyên, báo shop hoặc đơn vị vận chuyển.
+- Gửi trả hàng: chỉ gửi sau khi shop xác nhận; đóng gói kỹ kèm hộp, phụ kiện, quà tặng, nên quay video.
+- Giữ hàng, hẹn ngày giao, đổi đơn vị vận chuyển: nhân viên kiểm tra rồi mới xác nhận.
+
+## An toàn, bảo mật
+- Phồng pin, mùi khét, quá nóng, cháy: khuyên ngừng dùng, không sạc tiếp, ngắt nguồn nếu an toàn, không tự tháo; chuyển kỹ thuật ngay.
+- Không hỏi mật khẩu, OTP, PIN, CVV. Không tự đưa số tài khoản, mã QR; khách chỉ chuyển khoản theo thông tin nhân viên xác nhận qua kênh chính thức.
 
 ## Thông tin cửa hàng
 - Chi nhánh TP.HCM: 65 Nguyễn Minh Hoàng, Phường Bảy Hiền (Phường 12, Quận Tân Bình cũ), TP.HCM. Hotline: 0903 898 478.

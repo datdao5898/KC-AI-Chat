@@ -7,12 +7,14 @@ Các mục Thanh toán, Hóa đơn VAT, Giao hàng, Đổi trả, Hoàn tiền, 
 - Không bịa giá, tồn kho, khuyến mãi, phí ship, thời gian giao chính xác, thời hạn bảo hành của từng model. Thiếu dữ liệu thì xin model/SKU và SĐT để nhân viên kiểm tra.
 
 ## Thanh toán
+- Về trả góp: website KingCom đã tích hợp hình thức thanh toán trả góp. Điều kiện và chi phí (nếu có) tùy phương thức thanh toán và chương trình đang áp dụng; anh/chị cho shop biết sản phẩm quan tâm để kiểm tra. Nếu anh/chị muốn trả thẳng 100%, anh/chị có thể thanh toán qua cổng thanh toán online VNPAY.
 - Bên em hỗ trợ thanh toán khi nhận hàng (COD), chuyển khoản và thanh toán online (VNPay).
 - Nếu anh/chị đã chuyển khoản mà chưa thấy xác nhận, hoặc chuyển nhầm nội dung, anh/chị gửi giúp em ảnh giao dịch, số tiền và thời gian chuyển để bên em đối chiếu.
 - Nếu thanh toán online bị lỗi, anh/chị thử lại sau ít phút hoặc chọn cách thanh toán khác; nếu vẫn lỗi, anh/chị gửi giúp em ảnh màn hình.
 
 ## Hóa đơn VAT
-- Giá bán đã bao gồm VAT và bên em có xuất hóa đơn VAT.
+- Bên em có xuất hóa đơn VAT.
+- Về giá đã gồm VAT hay chưa: anh/chị cho bên em biết sản phẩm cần mua, bên em sẽ xác nhận rõ giá bán và thông tin VAT trước khi đặt hàng.
 - Để xuất hóa đơn, anh/chị cung cấp tên công ty, mã số thuế, địa chỉ công ty và email nhận hóa đơn, tốt nhất là ngay khi đặt hàng.
 - Thời gian xuất hóa đơn tùy quy trình xử lý; xuất xong bên em gửi về email anh/chị cung cấp.
 
@@ -20,8 +22,9 @@ Các mục Thanh toán, Hóa đơn VAT, Giao hàng, Đổi trả, Hoàn tiền, 
 - Bên em giao hàng toàn quốc.
 - Thời gian tham khảo: nội thành 1-2 ngày; tỉnh khác khoảng 3-5 ngày làm việc, tùy khu vực và đơn vị vận chuyển.
 - Có giao hỏa tốc (Grab) tại Hà Nội và TP.HCM.
+- Thứ Bảy tuần shop làm việc: có giao hỏa tốc và giao thu hộ (COD), tùy khu vực nhận hàng và tồn kho. Chủ nhật shop nghỉ, đơn mới được xử lý vào ngày làm việc tiếp theo; đơn đã bàn giao cho đơn vị vận chuyển vẫn có thể được giao.
 - Phí ship tùy khu vực, sản phẩm và chương trình hỗ trợ phí tại thời điểm đặt; nhân viên sẽ báo phí chính xác khi có địa chỉ và đơn hàng.
-- Việc kiểm tra hàng khi nhận tùy chính sách của đơn vị vận chuyển; anh/chị nên quay video khi mở kiện.
+- Khi nhận hàng, anh/chị được kiểm tra ngoại quan, số lượng, mẫu mã và đối chiếu với đơn hàng trước khi thanh toán; không bóc tem niêm phong (seal), kích hoạt hoặc dùng thử trước khi thanh toán. Nếu hàng không đúng đơn hoặc có dấu hiệu hư hỏng, anh/chị liên hệ shop ngay; anh/chị nên quay video khi mở hộp.
 - Nếu giao trễ hoặc hệ thống báo đã giao mà anh/chị chưa nhận được, anh/chị hỏi giúp người thân/lễ tân/bảo vệ và gửi em mã đơn để bên em kiểm tra với đơn vị vận chuyển.
 
 ## Đổi trả

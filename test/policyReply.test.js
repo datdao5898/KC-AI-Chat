@@ -47,7 +47,7 @@ test('installment keeps its approved sentence verbatim', async () => {
   modelDown = false;
   const result = await generateReply({ ...ASK, userText: 'mua hàng trả góp', intent: 'general' });
   assert.equal(result.aiSource, 'rule_policy');
-  assert.match(result.reply, /đang tích hợp hình thức thanh toán trả góp/);
+  assert.match(result.reply, /website KingCom đã tích hợp hình thức thanh toán trả góp/);
 });
 
 test('warranty intent without keywords maps to the warranty section, and a defective delivery to returns', () => {
