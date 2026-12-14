@@ -32,6 +32,7 @@ const { currentMessageLanguage } = require('./messageLanguage');
 const { buildStoreContactReply, buildContactPromptBlock, isStoreContactRequest, getVerifiedContact } = require('./storeContacts');
 const { buildPolicyAnswer, detectPolicyTopic, storeIntroLines, technicalSupportLines, policySectionText } = require('./policyAnswers');
 const { buildOrderSupportAnswer, orderSupportHandoff, stripInternalAnalysis } = require('./orderSupport');
+const { brandFaqText, logBrandFaqShadow } = require('./brandFaq');
 const {
   normalizeContext,
   resolveConversationContext,
@@ -3726,8 +3727,12 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
   const productPageReference = productPageContext.ok
     ? `Noi dung doc tu link san pham khach gui (${productPageContext.url}):\n${productPageContext.text}`
     : '';
+  const brandKnowledge = policyQuestion ? '' : brandFaqText({ userText, sourceKey, conversationContext: resolvedConversationContext });
   const guardrailContext = [
     context,
+    brandKnowledge
+      ? `Kien thuc chung theo hang (da duyet). Chi dung phan dung cau khach hoi, dien dat lai ngan gon; thong so, gia, ton kho cua san pham trong catalog luon duoc uu tien; khong hoi lai model neu khach da noi:\n${brandKnowledge}\n`
+      : '',
     productPageReference,
     '',
     'Bat buoc tuan thu:',
@@ -3926,6 +3931,7 @@ async function generateReply(payload) {
       .then(agent => logShadow({ userText: payload.userText, sourceKey: payload.sourceKey, oldSource: result.aiSource, oldReply: result.reply, agentReply: agent.reply, handoff: agent.handoff || null, trace: agent.agentTrace }))
       .catch(e => logShadow({ userText: payload.userText, sourceKey: payload.sourceKey, oldSource: result.aiSource, oldReply: result.reply, agentError: e.message }));
   }
+  logBrandFaqShadow({ userText: payload.userText, sourceKey: payload.sourceKey, result });
   const customerBrand = resolveCustomerBrand(payload);
   const orderHandoff = result.handoff?.needed ? null : orderSupportHandoff(payload.userText);
   return {

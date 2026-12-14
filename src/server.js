@@ -6,7 +6,7 @@ const express = require('express');
 const cors = require('cors');
 const { rateLimit } = require('express-rate-limit');
 const { initDb } = require('./db');
-const { backfillFacebookCustomerNames } = require('./channels/facebook');
+const { facebookEnabled, backfillFacebookCustomerNames } = require('./channels/facebook');
 const { startZaloTokenScheduler, startZaloNameBackfill } = require('./channels/zalo');
 const webhooks = require('./routes/webhooks');
 const admin = require('./routes/admin');
@@ -194,7 +194,7 @@ app.get('/health', (req, res) => res.json({
   service: 'KingCom AI Agent',
   version: packageJson.version,
   uptime_seconds: Math.round(process.uptime()),
-  channels: ['facebook', 'zalo', 'haravan_website']
+  channels: [...(facebookEnabled() ? ['facebook'] : []), 'zalo', 'haravan_website']
 }));
 
 app.use((err, req, res, next) => {
@@ -209,14 +209,14 @@ async function startServer() {
   await initDb();
   httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 KingCom AI Agent running: http://localhost:${PORT}`);
-    console.log(`📌 Facebook webhook: /webhooks/facebook`);
+    console.log(`📌 Facebook webhook: ${facebookEnabled() ? '/webhooks/facebook' : 'disabled (FACEBOOK_ENABLED=false)'}`);
     console.log(`📌 Zalo webhook: /webhooks/zalo`);
     console.log(`📌 Haravan webhook: /webhooks/haravan`);
     console.log(`📌 Website chat API: /webhooks/website-chat`);
     startCatalogSyncScheduler();
     startZaloTokenScheduler();
     startZaloNameBackfill();
-    setTimeout(() => {
+    if (facebookEnabled()) setTimeout(() => {
       backfillFacebookCustomerNames()
         .then(result => console.log('[FB PROFILE] backfill_done', JSON.stringify(result)))
         .catch(err => console.warn('[FB PROFILE] backfill_failed', err.message));

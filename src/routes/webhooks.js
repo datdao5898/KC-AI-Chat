@@ -3,7 +3,7 @@ const router = express.Router();
 const { rateLimit } = require('express-rate-limit');
 const { markProcessed, listWebsiteConversationMessages, rateWebsiteConversation } = require('../db');
 const { processIncoming } = require('../messagePipeline');
-const { sendFacebookMessage, getFacebookUserProfile, verifySignature, requireSignedWebhook } = require('../channels/facebook');
+const { facebookEnabled, sendFacebookMessage, getFacebookUserProfile, verifySignature, requireSignedWebhook } = require('../channels/facebook');
 const { sendZaloMessage, getZaloUserProfile, verifyZaloSignature, parseZaloEvent, parseZaloOaEvent, importZaloHistory, recordZaloStaffMessage, completeZaloConnect } = require('../channels/zalo');
 const { sendHaravanMessage } = require('../channels/haravan');
 const { extractFacebookImageUrls } = require('../mediaVision');
@@ -29,6 +29,7 @@ function createWebsiteChatLimiter() {
 const websiteChatLimiter = createWebsiteChatLimiter();
 
 router.get('/facebook', (req, res) => {
+  if (!facebookEnabled()) return res.status(503).json({ error: 'facebook_disabled' });
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
@@ -41,6 +42,8 @@ router.get('/facebook', (req, res) => {
 router.post('/facebook', async (req, res) => {
   try {
     if (!verifySignature(req)) return res.status(process.env.FACEBOOK_APP_SECRET ? 401 : 503).json({ error: process.env.FACEBOOK_APP_SECRET ? 'invalid_signature' : 'facebook_secret_not_configured' });
+    // Meta still gets its 200, otherwise it keeps retrying; nothing is stored or answered.
+    if (!facebookEnabled()) return res.status(200).send('EVENT_RECEIVED');
     const body = req.body;
     const entryCount = Array.isArray(body?.entry) ? body.entry.length : 0;
     console.log('[FB WEBHOOK]', JSON.stringify({

@@ -161,6 +161,11 @@ function requireSignedWebhook(req, res, secret, headerNames, label) {
   return false;
 }
 
+// FACEBOOK_ENABLED=false turns the whole channel off; tokens and code stay for later.
+function facebookEnabled() {
+  return process.env.FACEBOOK_ENABLED !== 'false';
+}
+
 async function sendFacebookMessage(recipientId, text, context = {}) {
   const pageId = extractPageId(context);
   const token = getFacebookPageToken(pageId);
@@ -173,4 +178,4 @@ async function sendFacebookMessage(recipientId, text, context = {}) {
   const { data } = await axios.post(url, body, { params: { access_token: token }, timeout: 15000 });
   return { ...data, pageId };
 }
-module.exports = { sendFacebookMessage, verifySignature, verifyHmacSignature, requireSignedWebhook, getFacebookPageToken, extractPageId, getFacebookUserProfile, normalizeFacebookDisplayName, backfillFacebookCustomerNames };
+module.exports = { facebookEnabled, sendFacebookMessage, verifySignature, verifyHmacSignature, requireSignedWebhook, getFacebookPageToken, extractPageId, getFacebookUserProfile, normalizeFacebookDisplayName, backfillFacebookCustomerNames };

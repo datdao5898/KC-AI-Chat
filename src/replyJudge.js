@@ -4,6 +4,7 @@ const { chatCompletion } = require('./llmClient');
 const { loadTextFile, stockStatusText } = require('./rag');
 const { buildContactPromptBlock, getVerifiedContact } = require('./storeContacts');
 const { detectPolicyTopic, policySectionText } = require('./policyAnswers');
+const { brandFaqText } = require('./brandFaq');
 const { normalizeContext, isContextualProductFollowUp, isAlternativeProductRequest } = require('./conversationContext');
 
 function getApiConfig() {
@@ -205,15 +206,17 @@ function knowledgeText(text, maxChars) {
 // Always the whole policy and FAQ of the source: replies mention shipping, COD, Grab or opening
 // hours in answers to other questions ("Mình ở tỉnh á"), and without them the judge called those
 // facts invented. The section the customer asks about comes first.
-function summarizeTrustedKnowledge(sourceKey = '', userText = '', intent = '') {
+function summarizeTrustedKnowledge(sourceKey = '', userText = '', intent = '', conversationContext = {}) {
   const topic = detectPolicyTopic(userText, intent);
   const section = topic ? policySectionText(sourceKey, topic.id) : '';
   const policies = knowledgeText(loadTextFile('policies.md', { sourceKey }), 9000);
   const faq = knowledgeText(loadTextFile('faq.md', { sourceKey }), 15000);
+  const brandKnowledge = topic ? '' : brandFaqText({ userText, sourceKey, conversationContext });
   return [
     section ? `Policy section the customer asks about, "${topic.label}" (verbatim):\n${section}` : '',
     policies ? `Policies (full):\n${policies}` : '',
-    faq ? `FAQ (full):\n${faq}` : ''
+    faq ? `FAQ (full):\n${faq}` : '',
+    brandKnowledge ? `Approved brand knowledge given to the reply writer:\n${brandKnowledge}` : ''
   ].filter(Boolean).join('\n\n');
 }
 
@@ -369,7 +372,7 @@ function buildJudgePrompt({
   const productsText = summarizeProducts(ragProducts, /product_specs/i.test(aiSource));
   const webSourcesText = summarizeWebSources(webSources);
   const contextText = summarizeConversationContext(conversationContext);
-  const trustedSourceKnowledge = summarizeTrustedKnowledge(sourceKey, userText, intent);
+  const trustedSourceKnowledge = summarizeTrustedKnowledge(sourceKey, userText, intent, conversationContext);
   const validationText = validation?.ok === false
     ? `Previous rule validator rejected the draft reply: ${validation.reason || 'unknown reason'}`
     : 'Previous rule validator approved the draft reply.';

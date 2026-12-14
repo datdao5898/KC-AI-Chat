@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const router = express.Router();
 const { listConversations, getConversation, updateConversationSummary, db, flagHandoff, resolveHandoff, listStaffAlerts, softDeleteMessage, hardDeleteConversation, addStaffReply, getStats, addAiReplyReview, listAiReplyReviews, deleteTestConversations, listCustomerMessagesSince } = require('../db');
+const { facebookEnabled } = require('../channels/facebook');
 const { processIncoming } = require('../messagePipeline');
 const { buildSourceContext } = require('../sourceRegistry');
 const { catalogSyncStatus, syncSourceCatalog } = require('../catalogSync');
@@ -166,7 +167,7 @@ function addKnowledgeSource(result, sourceKey, group, sourceId) {
 
 function listKnowledgeSources() {
   const result = [{ sourceKey: 'common', group: 'common', sourceId: 'common', name: 'Dùng chung' }];
-  for (const pageId of configuredFacebookSourceIds()) {
+  for (const pageId of facebookEnabled() ? configuredFacebookSourceIds() : []) {
     addKnowledgeSource(result, `facebook/${pageId}`, 'facebook', pageId);
   }
 
@@ -174,6 +175,7 @@ function listKnowledgeSources() {
 
   for (const groupEntry of fs.readdirSync(SOURCES_DIR, { withFileTypes: true })) {
     if (!groupEntry.isDirectory()) continue;
+    if (groupEntry.name === 'facebook' && !facebookEnabled()) continue;
     const groupDir = path.join(SOURCES_DIR, groupEntry.name);
     for (const sourceEntry of fs.readdirSync(groupDir, { withFileTypes: true })) {
       if (!sourceEntry.isDirectory()) continue;
