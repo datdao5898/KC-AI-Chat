@@ -11,6 +11,7 @@ const {
   matchesRequiredCategory,
   queryWords
 } = require('./rag');
+const { applyAskedVariant } = require('./productVariant');
 const { CATEGORY_RULES } = require('./taxonomy');
 const { POLICY_TOPICS, policySectionText, storeIntroLines } = require('./policyAnswers');
 const { getVerifiedContact } = require('./storeContacts');
@@ -151,7 +152,7 @@ function searchCatalog(args = {}, sourceKey = '') {
   // In-stock first, keep search relevance otherwise.
   unique.sort((a, b) => (stockStatus(b).status === 'in_stock') - (stockStatus(a).status === 'in_stock'));
   const brands = [...new Set(unique.map(p => p.vendor || p.brand).filter(Boolean))].slice(0, 15);
-  return { total_found: unique.length, brands_in_results: brands, products: unique.slice(0, limit).map(productSummary) };
+  return { total_found: unique.length, brands_in_results: brands, products: unique.slice(0, limit).map(product => productSummary(applyAskedVariant(product, query))) };
 }
 
 function findProduct(args = {}, sourceKey = '') {
@@ -162,7 +163,7 @@ function findProduct(args = {}, sourceKey = '') {
   if (!product) return { found: false };
   return {
     found: true,
-    ...productSummary(product),
+    ...productSummary(applyAskedVariant(product)),
     variants: String(product.variants || '').slice(0, 800),
     description: String(product.description || '').replace(/\s+/g, ' ').trim().slice(0, 1800)
   };

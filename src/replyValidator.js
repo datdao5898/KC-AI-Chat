@@ -94,6 +94,11 @@ function productEvidencePrices(products = []) {
       const value = parsePriceNumber(product?.[field] || '');
       if (value > 0) values.push(value);
     }
+    // Other variants of a page narrowed to the model asked about (productVariant.js).
+    for (const variant of product?.other_variants || []) {
+      const value = parsePriceNumber(variant.price || '');
+      if (value > 0) values.push(value);
+    }
   }
   return new Set(values);
 }
@@ -121,7 +126,10 @@ function unsupportedAvailabilityClaim(reply = '', ragProducts = []) {
   const claimsInStock = /\b(con hang|co san|dang co hang|in stock)\b/i.test(normalized);
   const claimsOutOfStock = /\b(het hang|out of stock)\b/i.test(normalized);
   if (!claimsInStock && !claimsOutOfStock) return false;
-  const states = (ragProducts || []).map(stockEvidenceState);
+  const states = (ragProducts || []).flatMap(product => [
+    stockEvidenceState(product),
+    ...(product?.other_variants || []).map(variant => (variant.available === false ? 'out' : 'in'))
+  ]);
   if (!states.length) return true;
   if (claimsInStock && !states.includes('in')) return true;
   if (claimsOutOfStock && !states.includes('out')) return true;

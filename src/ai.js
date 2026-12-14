@@ -11,6 +11,7 @@ const {
   stockStatus,
   stockStatusText,
   loadTextFile,
+  inStockAlternatives,
   extractProductPageUrls,
   parsePriceNumber,
   normalize,
@@ -25,7 +26,7 @@ const {
 } = require('./sourceRegistry');
 const { answerProductGuidanceFromWeb, answerProductSpecsFromWeb } = require('./webGuidance');
 const { readProductPageContext } = require('./productPageReader');
-const { applyLinkedVariant, applyLinkedVariants, linkedVariantNote } = require('./productVariant');
+const { applyAskedVariant, applyLinkedVariants, linkedVariantNote, variantPriceText } = require('./productVariant');
 const { chatCompletion } = require('./llmClient');
 const { extractCustomerInfo, hasPhoneNumber, isPhoneCorrection } = require('./customerInfo');
 const { currentMessageLanguage } = require('./messageLanguage');
@@ -746,16 +747,44 @@ function buildAvailabilityReply(userText, products) {
     ].filter(Boolean).join('\n');
   }
 
+  if (exactEnough && stockStatus(product).status === 'out_of_stock') {
+    return [
+      `Dạ ${name} hiện đang hết hàng ạ.`,
+      '',
+      askedVariantLine(product),
+      `Giá: ${price}`,
+      url ? `Link: ${url}` : '',
+      alternativeVariantSentence(product),
+      '',
+      'Anh/chị cho em xin số điện thoại, nhân viên sẽ kiểm tra thời gian về hàng và báo lại cho mình ạ.'
+    ].filter(Boolean).join('\n');
+  }
+
   return [
     intro,
     '',
     name,
+    askedVariantLine(product),
     `Giá: ${price}`,
     `Tình trạng: ${quoteAvailabilityText(product)}`,
     url ? `Link: ${url}` : '',
     '',
     'Em có thể chuyển nhân viên kiểm tra tồn kho hiện tại trước khi mình đặt hàng. Anh/chị cho em xin số điện thoại để hỗ trợ nhanh hơn ạ.'
   ].filter(Boolean).join('\n');
+}
+
+// Which models of a page that sells several the price and stock below are for.
+function askedVariantLine(product = {}) {
+  const asked = String(product.asked_variants || '');
+  return asked && asked.length <= 120 && !productDisplayName(product).includes(asked) ? `Mẫu: ${asked}` : '';
+}
+
+// "MEET FLIP (Black) giá 2.490.000đ đang còn hàng", when the model asked about is sold out.
+function alternativeVariantSentence(product = {}) {
+  if (stockStatus(product).status !== 'out_of_stock') return '';
+  const options = inStockAlternatives(product);
+  if (!options.length) return '';
+  return `Cùng trang này có ${options.map(variant => `${String(variant.title).trim()} giá ${formatPrice(variantPriceText(variant.price))}`).join(', ')} đang còn hàng, anh/chị có thể tham khảo thêm ạ.`;
 }
 
 function productLine(product, index = 1) {
@@ -1105,10 +1134,16 @@ function branchStockSentence(product = {}) {
 }
 
 // "2c", "20 sp", "3 cái" -> how many the customer wants (0 when not said).
-function requestedQuantity(userText = '') {
-  const match = normalize(stripInternalAnalysis(String(userText || '')))
-    .match(/(?:^|[^a-z0-9])(\d{1,3})\s*(c|cai|chiec|sp|bo|cap|pcs|con|cay)(?![a-z0-9])/);
-  return match ? Number(match[1]) : 0;
+// "miro 60c", "alien 150c": a code in the product's own name is its model, not a quantity.
+function requestedQuantity(userText = '', product = {}) {
+  const name = normalize(`${product.name || product.title || ''} ${product.all_variants || product.variants || ''}`);
+  const matches = normalize(stripInternalAnalysis(String(userText || '')))
+    .matchAll(/(?:^|[^a-z0-9])(\d{1,3})\s*(c|cai|chiec|sp|bo|cap|pcs|con|cay)(?![a-z0-9])/g);
+  for (const match of matches) {
+    if (match[2] === 'c' && new RegExp(`(^|[^a-z0-9])${match[1]}c(?![a-z0-9])`).test(name)) continue;
+    return Number(match[1]);
+  }
+  return 0;
 }
 
 function buildDirectPriceReply(userText, options = {}) {
@@ -1146,11 +1181,12 @@ function buildDirectPriceReply(userText, options = {}) {
       products: [],
       conversationContext: options.conversationContext || {},
       sourceKey: options.sourceKey || ''
-    }).slice(0, 1).map(product => applyLinkedVariant(product, userText));
+    }).slice(0, 1).map(product => applyAskedVariant(product, userText));
     if (matchedProducts.length) {
       const product = matchedProducts[0];
       const stock = branchStockSentence(product);
-      const quantity = requestedQuantity(userText);
+      const alternative = alternativeVariantSentence(product);
+      const quantity = requestedQuantity(userText, product);
       const outOfStock = stockStatus(product).status === 'out_of_stock';
       const quantityText = quantity > 1 ? `Anh/chị cần ${quantity} chiếc, ` : '';
       let closing;
@@ -1162,7 +1198,7 @@ function buildDirectPriceReply(userText, options = {}) {
         closing = 'Giá có thể thay đổi theo tồn kho và chương trình bán hàng. Nếu anh/chị muốn chốt mua, em có thể chuyển nhân viên kiểm tra lại giá và tồn kho chính xác.';
       }
       const result = {
-        reply: `Dạ em kiểm tra trong catalog hiện tại:\n\n${productLine(product, 1)}${stock ? `\nTình trạng: ${stock}` : ''}\n\n${closing}`,
+        reply: `Dạ em kiểm tra trong catalog hiện tại:\n\n${productLine(product, 1)}${askedVariantLine(product) ? `\n${askedVariantLine(product)}` : ''}${stock ? `\nTình trạng: ${stock}` : ''}${alternative ? `\n\n${alternative}` : ''}\n\n${closing}`,
         products: matchedProducts,
         source: 'direct_price_lookup'
       };
@@ -1830,9 +1866,35 @@ function resolveOpinionProducts({
       if (!modelTokens.includes(token)) modelTokens.push(token);
     }
   }
+  // Two pages can share a SKU (Meet Flip is also a variant of the Meet 2 page), so a SKU from
+  // the conversation is looked up with the page it came from.
+  const contextPage = token => {
+    const url = [
+      [conversationContext?.current_product_sku, conversationContext?.current_product_url],
+      [conversationContext?.previous_product_sku, conversationContext?.previous_product_url],
+      [conversationContext?.customer_intent?.product_sku, conversationContext?.customer_intent?.product_url]
+    ].find(([sku, link]) => link && normalize(sku || '') === token)?.[1];
+    if (!url || extractModelTokens(userText).includes(token)) return null;
+    const page = String(url).split('?')[0].replace(/\/+$/, '');
+    return loadProducts({ sourceKey }).find(product => String(product.url || product.link || product.product_url || '').replace(/\/+$/, '') === page) || null;
+  };
+  // Codes the message names come first; "150c" is in several names, so the page that also
+  // matches the other words ("alien 150c") is taken.
+  const userTokens = extractModelTokens(userText);
+  const userMatches = userTokens.length ? searchProducts(userText, 5, { sourceKey }) : [];
+  const userPage = token => (userTokens.includes(token)
+    ? userMatches.find(product => productMatchesModelToken(product, token))
+    : null);
+  if (!userTokens.length && conversationContext?.current_product_sku) {
+    // The message names a product without a code ("xpro 5"): it is the conversation's product,
+    // not whatever shares a code with its name ("2.4GHz").
+    const current = contextPage(normalize(conversationContext.current_product_sku));
+    if (current) add(current);
+  }
   for (const token of modelTokens) {
+    if (!userTokens.length && resolved.length && !isComparisonQuestion(userText)) break;
     const candidates = [];
-    const exactSourceMatch = findExactProductMatch(token, sourceKey);
+    const exactSourceMatch = userPage(token) || contextPage(token) || findExactProductMatch(token, sourceKey);
     if (exactSourceMatch) {
       add(exactSourceMatch);
       if (resolved.length >= 2) break;
@@ -2050,7 +2112,7 @@ function buildOpinionReply({
     products,
     conversationContext,
     sourceKey
-  });
+  }).map(product => applyAskedVariant(product, userText));
   const comparisonQuestion = isComparisonQuestion(userText);
   const subjectiveQuestion = isSubjectiveAssessmentQuestion(userText);
 
@@ -3385,6 +3447,7 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
   const retrievalOptions = {
     sourceKey,
     topK: policyQuestion ? 0 : ((guidanceQuestion || specsQuestion) ? 1 : (excludedBrand ? 60 : 12)),
+    variantText: userText,
     includeDescriptions: true,
     descriptionMaxChars: specsQuestion ? 3500 : 800,
     requiredCategory: resolvedConversationContext.requested_category || '',
@@ -3449,8 +3512,8 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       sourceKey
     }).slice(0, 1);
     if (explicitProducts.length) {
-      products = explicitProducts;
-      context = explicitProducts.map((product, index) => productLine(product, index + 1)).join('\n\n');
+      products = explicitProducts.map(product => applyAskedVariant(product, userText));
+      context = products.map((product, index) => productLine(product, index + 1)).join('\n\n');
     }
   }
   const retrievalUncertainty = assessRetrievalUncertainty({

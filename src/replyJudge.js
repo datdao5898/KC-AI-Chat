@@ -138,6 +138,9 @@ function summarizeProducts(ragProducts = [], specsQuestion = false) {
       product.selected_variant
         ? `The customer's link (?variant=) selects this variant: ${product.selected_variant}. SKU, price and stock above are this variant's; the product's primary SKU ${product.base_product_sku || '(none)'} in the conversation context is the same product, not a different one`
         : '',
+      product.asked_variants
+        ? `This page sells several models. The customer asks about: ${product.asked_variants}. SKU, price and stock here are those variants'; other variants may only be offered as alternatives, with their own price and stock`
+        : '',
       variants ? `Variants (each with its own SKU and price; a reply may quote any of them): ${variants}` : '',
       `Stock status (synced from inventory, no quantities): ${stockStatusText(product)}`,
       url ? `Link: ${url}` : '',

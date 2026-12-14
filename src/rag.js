@@ -1,6 +1,7 @@
 const fs = require('fs');
 const { sapoStockStatus } = require('./sapoStock');
 const path = require('path');
+const { applyAskedVariant, variantPriceText } = require('./productVariant');
 const {
   DATA_DIR,
   SOURCES_DIR,
@@ -358,6 +359,15 @@ function stockStatusText(product = {}) {
   const label = value => (value === 'in_stock' ? 'con hang' : value === 'out_of_stock' ? 'het hang' : '');
   const branches = [hcm ? `HCM ${label(hcm)}` : '', hn ? `HN ${label(hn)}` : ''].filter(Boolean).join(', ');
   return [label(status), branches ? `(${branches})` : ''].filter(Boolean).join(' ') || 'chua ro, can nhan vien kiem tra';
+}
+
+// Variants of the same page the customer did not ask about that can be sold now; offered when
+// the model asked about is sold out.
+function inStockAlternatives(product = {}, max = 2) {
+  return (product.other_variants || [])
+    .filter(variant => variantPriceText(variant.price)
+      && stockStatus({ sku: variant.sku, availability: variant.available === false ? 'out_of_stock' : 'in_stock' }).status === 'in_stock')
+    .slice(0, max);
 }
 
 function loadProducts(options = {}) {
@@ -725,8 +735,10 @@ function searchProducts(query, topK = 8, options = {}) {
         if (nameLooksAccessory) continue;
         // "Micro" counts in the name only ("Micro Không Dây BOYALINK 3"): descriptions of
         // rigs and mounts mention the micro they hold.
-        const audioMic = /\bmicro\b/i.test(name) || /(\bmic\b|\bmicrophone\b|\bthu am\b|\bmaono\b|\bfifine\b|\bboya\b|\bcomica\b|\bsynco\b|\bxlr\b|\bcondenser\b|\bdynamic\b|\blavalier\b|\bwireless\b)/i.test(microphoneText);
-        const connectorOnly = /\b(hdmi|cable|cap|adapter|dau chuyen|mount adapter|usb hub|the nho|memory card)\b/i.test(microphoneText)
+        const namedMicro = /\bmicro\b/i.test(name);
+        const audioMic = namedMicro || /(\bmic\b|\bmicrophone\b|\bthu am\b|\bmaono\b|\bfifine\b|\bboya\b|\bcomica\b|\bsynco\b|\bxlr\b|\bcondenser\b|\bdynamic\b|\blavalier\b|\bwireless\b)/i.test(microphoneText);
+        // Nor is a webcam with a built-in micro a cable because its description lists an HDMI port.
+        const connectorOnly = !namedMicro && /\b(hdmi|cable|cap|adapter|dau chuyen|mount adapter|usb hub|the nho|memory card)\b/i.test(microphoneText)
           && !/\b(thu am|maono|fifine|boya|comica|synco|xlr|condenser|dynamic|lavalier|wireless)\b/i.test(microphoneText);
         if (!audioMic || connectorOnly) continue;
       }
@@ -823,7 +835,8 @@ function loadTextFile(name, options = {}) {
 
 function buildContext(query, options = {}) {
   const shouldSearchProducts = options.topK !== 0;
-  const products = shouldSearchProducts ? searchProducts(query, options.topK || 8, options) : [];
+  const products = (shouldSearchProducts ? searchProducts(query, options.topK || 8, options) : [])
+    .map(product => applyAskedVariant(product, options.variantText ?? query));
   const includeDescriptions = options.includeDescriptions === true;
   const requestedDescriptionMaxChars = Number(options.descriptionMaxChars || 3500);
   const descriptionMaxChars = Number.isFinite(requestedDescriptionMaxChars)
@@ -839,6 +852,11 @@ function buildContext(query, options = {}) {
       const price = p.price || p.compare_at_price || p.gia || '';
       const url = p.url || p.link || p.product_url || '';
       ctx += `${i + 1}. SKU: ${p.sku || 'N/A'} | Ten: ${p.name || p.title || 'N/A'} | Hang: ${p.vendor || p.brand || 'N/A'} | Gia: ${price || 'Lien he'} | Tinh trang hang: ${stockStatusText(p)} | Link: ${url || 'Chua co link'}\n`;
+      if (p.asked_variants) {
+        ctx += `Gia va tinh trang hang tren la cua dung mau khach hoi: ${p.variants}.\n`;
+        const others = inStockAlternatives(p, 4).map(variant => `${variant.title} gia ${variantPriceText(variant.price)}`).join('; ');
+        if (others) ctx += `Lua chon KHAC cung trang, dang con hang (chi goi y them, khong lay gia/tinh trang nay cho mau khach hoi): ${others}.\n`;
+      }
       if (includeDescriptions) {
         const description = String(p.description || p.content || p.details || '')
           .replace(/\s+/g, ' ')
@@ -872,6 +890,7 @@ module.exports = {
   sourceCatalogFile,
   fileRows,
   loadTextFile,
+  inStockAlternatives,
   extractProductPageUrls,
   productSlugFromUrl,
   queryWords,

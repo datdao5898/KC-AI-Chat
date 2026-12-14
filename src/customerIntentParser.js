@@ -3,6 +3,7 @@ const {
   extractMaxPrice,
   extractProductPageUrls,
   loadProducts,
+  matchesRequiredCategory,
   normalize,
   parsePriceNumber,
   productSlugFromUrl,
@@ -239,7 +240,10 @@ function parseCustomerMessage(text = '', options = {}) {
   const product = matchedProducts[0] || null;
   const productName = product?.name || product?.title || '';
   const productBrand = product?.vendor || product?.brand || '';
-  const productCategory = productName ? inferCategory(`${productName} ${product.tags || ''} ${product.description || ''}`) : '';
+  const guessedCategory = productName ? inferCategory(`${productName} ${product.tags || ''} ${product.description || ''}`) : '';
+  // A description mentions other things ("gắn tripod"): a category the product itself does not
+  // belong to would be added to the search and drop the product the customer named.
+  const productCategory = guessedCategory && matchesRequiredCategory(product, guessedCategory) ? guessedCategory : '';
   const category = currentCategory
     || productCategory
     || existingContext.requested_category
