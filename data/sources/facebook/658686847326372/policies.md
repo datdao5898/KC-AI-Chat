@@ -22,7 +22,7 @@ Các mục Thanh toán, Hóa đơn VAT, Giao hàng, Đổi trả, Hoàn tiền, 
 - Bên em giao hàng toàn quốc.
 - Thời gian tham khảo: nội thành 1-2 ngày; tỉnh khác khoảng 3-5 ngày làm việc, tùy khu vực và đơn vị vận chuyển.
 - Có giao hỏa tốc (Grab) tại Hà Nội và TP.HCM.
-- Thứ Bảy tuần shop làm việc: có giao hỏa tốc và giao thu hộ (COD), tùy khu vực nhận hàng và tồn kho. Chủ nhật shop nghỉ, đơn mới được xử lý vào ngày làm việc tiếp theo; đơn đã bàn giao cho đơn vị vận chuyển vẫn có thể được giao.
+- Thứ Bảy shop làm việc cách tuần: tuần có làm thì có giao hỏa tốc và giao thu hộ (COD), tùy khu vực nhận hàng và tồn kho; tuần nghỉ thì không. Anh/chị liên hệ shop để xác nhận lịch thứ Bảy trước. Chủ nhật shop nghỉ, đơn mới được xử lý vào ngày làm việc tiếp theo; đơn đã bàn giao cho đơn vị vận chuyển vẫn có thể được giao.
 - Phí ship tùy khu vực, sản phẩm và chương trình hỗ trợ phí tại thời điểm đặt; nhân viên sẽ báo phí chính xác khi có địa chỉ và đơn hàng.
 - Khi nhận hàng, anh/chị được kiểm tra ngoại quan, số lượng, mẫu mã và đối chiếu với đơn hàng trước khi thanh toán; không bóc tem niêm phong (seal), kích hoạt hoặc dùng thử trước khi thanh toán. Nếu hàng không đúng đơn hoặc có dấu hiệu hư hỏng, anh/chị liên hệ shop ngay; anh/chị nên quay video khi mở hộp.
 - Nếu giao trễ hoặc hệ thống báo đã giao mà anh/chị chưa nhận được, anh/chị hỏi giúp người thân/lễ tân/bảo vệ và gửi em mã đơn để bên em kiểm tra với đơn vị vận chuyển.
