@@ -167,7 +167,7 @@ const isBundle = variant => /\+|\bcombo\b/i.test(String(variant.title || ''));
 // Words for the kind of product say nothing about which variant is meant.
 const GENERIC_WORDS = new Set('lens camera light led den mic micro microphone filter webcam gimbal tripod'.split(' '));
 // Extras sold on the product's page; only meant when the customer says so.
-const ADDON_WORDS = ['cap', 'case', 'box', 'cable', 'adapter', 'battery', 'powerpack', 'softbox', 'pin', 'sac', 'remote', 'holder', 'bag', 'stand', 'lightstand'];
+const ADDON_WORDS = ['cap', 'case', 'box', 'cable', 'adapter', 'battery', 'powerpack', 'softbox', 'pin', 'sac', 'remote', 'holder', 'bag', 'stand', 'lightstand', 'diffusion', 'attachment'];
 const titleWords = variant => new Set([...variantWords(variant.title)].filter(word => !COLOUR_WORDS.has(word) && !GENERIC_WORDS.has(word)));
 const isUnaskedAddon = (variant, words) => {
   const title = variantWords(variant.title);
@@ -290,6 +290,7 @@ function applyAskedVariant(product = {}, text = '') {
 }
 
 module.exports = {
+  isUnaskedAddon,
   variantPriceText,
   applyAskedVariant,
   linkedVariants,

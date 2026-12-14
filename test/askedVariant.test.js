@@ -57,6 +57,7 @@ test('a page whose variants the message and name do not tell apart is unchanged'
   // The brand is not a variant: "đèn zhiyun 100w" does not mean the "ZHIYUN Dome Diffusion".
   const light = { ...page('Zhiyun Molus X100 RGB', [['X100 RGB (Pro)', 5000000, false], ['ZHIYUN Dome Diffusion', 980000, true]]), vendor: 'ZHIYUN' };
   assert.deepEqual(ask(light, 'đèn zhiyun 100w có hàng chưa'), ['5000000', 'out_of_stock']);
+  assert.deepEqual(inStockAlternatives(applyAskedVariant(light, 'x100 rgb còn không')), []);
   const filter = page('Kase AGC CPL Filter (từ 37mm - 95mm)', [['37mm', 1, false], ['67mm', 2, true], ['95mm', 3, false]]);
   assert.equal(applyAskedVariant(filter, 'còn hàng không'), filter);
   assert.deepEqual(ask(filter, 'filter 67mm còn không'), ['2', 'in_stock']);

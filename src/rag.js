@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { sapoStockStatus } = require('./sapoStock');
 const path = require('path');
-const { applyAskedVariant, variantPriceText } = require('./productVariant');
+const { applyAskedVariant, isUnaskedAddon, variantPriceText } = require('./productVariant');
 const {
   DATA_DIR,
   SOURCES_DIR,
@@ -365,7 +365,8 @@ function stockStatusText(product = {}) {
 // the model asked about is sold out.
 function inStockAlternatives(product = {}, max = 2) {
   return (product.other_variants || [])
-    .filter(variant => variantPriceText(variant.price)
+    // A softbox is no alternative to a sold-out light.
+    .filter(variant => variantPriceText(variant.price) && !isUnaskedAddon(variant, new Set())
       && stockStatus({ sku: variant.sku, availability: variant.available === false ? 'out_of_stock' : 'in_stock' }).status === 'in_stock')
     .slice(0, max);
 }
