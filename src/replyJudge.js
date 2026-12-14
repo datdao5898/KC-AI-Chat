@@ -4,7 +4,7 @@ const { chatCompletion } = require('./llmClient');
 const { loadTextFile, stockStatusText } = require('./rag');
 const { buildContactPromptBlock, getVerifiedContact } = require('./storeContacts');
 const { detectPolicyTopic, policySectionText } = require('./policyAnswers');
-const { brandFaqText } = require('./brandFaq');
+const { brandFaqText, pickedServiceFaqText } = require('./brandFaq');
 const { normalizeContext, isContextualProductFollowUp, isAlternativeProductRequest } = require('./conversationContext');
 
 function getApiConfig() {
@@ -212,11 +212,13 @@ function summarizeTrustedKnowledge(sourceKey = '', userText = '', intent = '', c
   const policies = knowledgeText(loadTextFile('policies.md', { sourceKey }), 9000);
   const faq = knowledgeText(loadTextFile('faq.md', { sourceKey }), 15000);
   const brandKnowledge = topic ? '' : brandFaqText({ userText, sourceKey, conversationContext });
+  const serviceKnowledge = pickedServiceFaqText({ userText, sourceKey });
   return [
     section ? `Policy section the customer asks about, "${topic.label}" (verbatim):\n${section}` : '',
     policies ? `Policies (full):\n${policies}` : '',
     faq ? `FAQ (full):\n${faq}` : '',
-    brandKnowledge ? `Approved brand knowledge given to the reply writer:\n${brandKnowledge}` : ''
+    brandKnowledge ? `Approved brand knowledge given to the reply writer:\n${brandKnowledge}` : '',
+    serviceKnowledge ? `Approved answer for this question (the reply writer was told to follow it):\n${serviceKnowledge}` : ''
   ].filter(Boolean).join('\n\n');
 }
 
@@ -549,6 +551,7 @@ function isTrustedDeterministicReplySource(aiSource = '') {
   return new Set([
     'rule',
     'rule_policy',
+    'rule_service_faq',
     'rule_order_support',
     'rule_catalog_overview',
     'rule_broad_consultation',

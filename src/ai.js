@@ -32,7 +32,7 @@ const { currentMessageLanguage } = require('./messageLanguage');
 const { buildStoreContactReply, buildContactPromptBlock, isStoreContactRequest, getVerifiedContact } = require('./storeContacts');
 const { buildPolicyAnswer, detectPolicyTopic, storeIntroLines, technicalSupportLines, policySectionText } = require('./policyAnswers');
 const { buildOrderSupportAnswer, orderSupportHandoff, stripInternalAnalysis } = require('./orderSupport');
-const { brandFaqText, logBrandFaqShadow } = require('./brandFaq');
+const { brandFaqText, logBrandFaqShadow, pickServiceFaq, faqText, aiRulesText } = require('./brandFaq');
 const {
   normalizeContext,
   resolveConversationContext,
@@ -501,6 +501,7 @@ Quy tắc:
 - Giữ đúng nội dung và con số của chính sách, không thêm, không suy diễn, không hứa điều chính sách không ghi. Chính sách không có câu trả lời thì nói nhân viên ${customerBrand} sẽ kiểm tra.
 - Không gửi link, không nêu sản phẩm.
 - Xưng "em", gọi khách là "anh/chị", mở đầu bằng "Dạ". Không xưng là AI, bot hay trợ lý ảo.
+${aiRulesText(sourceKey)}
 
 ${languageRule}`;
 
@@ -2198,6 +2199,36 @@ function isStoreHoursQuestion(normalizedText) {
 
 // Also covers store hours: not a product question, so the model answers from the FAQ
 // without product retrieval, clarifying questions or product links.
+// A question that matches an approved service entry (service_faq.md) gets that answer instead
+// of the general policy section or the canned after-sale line. The policy section is sent
+// along so conditions and numbers stay those of policies.md.
+async function composeServiceFaqReply({ userText, history, sourceKey, customerBrand, entry }) {
+  const topic = detectPolicyTopic(userText);
+  const section = topic ? policySectionText(sourceKey, topic.id) : '';
+  const orderHandoff = orderSupportHandoff(userText);
+  const handoff = orderHandoff || (entry.staff
+    ? { needed: true, reason: `Khách cần hỗ trợ: ${entry.question}` }
+    : { needed: false });
+  const result = await composePolicyReply({
+    userText,
+    history,
+    lang: 'vi',
+    sourceKey,
+    customerBrand,
+    policy: {
+      topic: 'service_faq',
+      reply: `Câu trả lời mẫu:\n${faqText([entry])}${section ? `\n\nChính sách (ưu tiên nếu khác câu mẫu):\n${section}` : ''}`,
+      handoff: { needed: false }
+    }
+  });
+  return {
+    ...result,
+    reply: result.aiUsed ? result.reply : `Dạ, ${entry.answer.replace(/^Dạ,?\s*/, '')}`,
+    aiSource: result.aiUsed ? 'provider_service_faq' : 'rule_service_faq',
+    handoff
+  };
+}
+
 function isCommercialPolicyQuestion(userText, intent) {
   const raw = String(userText || '');
   return Boolean(detectPolicyTopic(raw, intent))
@@ -3047,6 +3078,16 @@ async function generateReplyRaw({
 
   if (isStoreContactRequest(userText)) return storeInfoResult(sourceKey, messageLanguage, userText);
 
+  if (messageLanguage === 'vi' && intent !== 'human' && !multiItemQuoteRequest) {
+    const entry = await pickServiceFaq({ userText, sourceKey, history });
+    if (entry) {
+      return {
+        ...await composeServiceFaqReply({ userText, history, sourceKey, customerBrand, entry }),
+        conversationContext: resolvedConversationContext
+      };
+    }
+  }
+
   const orderSupport = buildOrderSupportAnswer({ userText, sourceKey, lang: messageLanguage });
   if (orderSupport) {
     return {
@@ -3805,6 +3846,7 @@ Quy tắc:
 - Nếu khách muốn mua, chốt đơn hoặc gặp người thật, hãy ghi nhận thông tin và chuyển ngay cho nhân viên hỗ trợ.
 - Địa chỉ, hotline, số điện thoại cửa hàng: chỉ dùng đúng phần "Thông tin liên hệ cửa hàng" ở trên, không tự tạo số hay địa chỉ khác.
 - Quy tắc liên hệ: ${existingContactInstruction}
+${aiRulesText(sourceKey)}
 ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage })}`;
 
   try {

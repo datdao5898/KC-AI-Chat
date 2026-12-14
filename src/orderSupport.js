@@ -55,6 +55,9 @@ const INVOICE = /\b(xuat hoa don|lay hoa don|hoa don vat|xin hoa don)\b/;
 const SHIP_REQUEST = /\b(kiem tra (va|roi) (ship|giao|gui)|(ship|giao|gui) hang (giup|cho minh|cho em|cho toi|nhe|nha|ha))\b/;
 const ACCOUNTING = /\bke toan\b/;
 
+// Safety: staff must see these at once, whatever else the message asks.
+const DANGER = /\b(phong pin|pin( (?!du )\w+){0,3} phong|mui khet|khet let|boc khoi|boc chay|(bi|dang) chay no|phat no|bi qua nhiet|nong ran|giat dien|ro dien)\b/;
+
 function stripInternalAnalysis(text = '') {
   return String(text || '').replace(INTERNAL_ANALYSIS, '').trim();
 }
@@ -98,6 +101,7 @@ function findEntryAnswer(sourceKey, { heading, match }) {
 // Staff always see these messages, including when the reply falls through to the model
 // (non-Vietnamese message, or no matching FAQ entry).
 function orderSupportHandoff(userText = '') {
+  if (DANGER.test(normalizeText(stripInternalAnalysis(userText)))) return { needed: true, reason: 'KHẨN: khách báo dấu hiệu mất an toàn (pin phồng, khét, cháy, quá nóng)' };
   const topicId = detectOrderSupportTopic(userText);
   return topicId ? { needed: true, reason: `Khách cần hỗ trợ ${TOPICS[topicId].label}` } : null;
 }

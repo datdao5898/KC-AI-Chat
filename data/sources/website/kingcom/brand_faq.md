@@ -1,8 +1,43 @@
 # FAQ theo hãng KingCom
 
-Kiến thức chung theo hãng/phụ kiện. App chỉ lấy vài câu gần nhất với câu khách hỏi (src/brandFaq.js), không nạp cả file. Mỗi câu: "### FAQ-<mã> | <câu hỏi>" rồi tới nội dung. KHÔNG ghi giá, tồn kho, thời hạn bảo hành ở đây. Nguồn: AI_Training_Facebook_Website_FAQ, đã bỏ câu chỉ hỏi lại model và sản phẩm web không bán.
+App chỉ lấy vài câu gần nhất với câu khách hỏi (src/brandFaq.js), không nạp cả file. Mỗi câu: "### FAQ-<mã> | <câu hỏi> | <cách hỏi khác, nếu có>" rồi tới nội dung. KHÔNG ghi giá, tồn kho ở đây. Nguồn: AI_Training_Facebook_Website_FAQ.
 
-## NANLITE
+## Xuất xứ thương hiệu
+
+### FAQ-038 | Đèn Nanlite có xuất xứ từ đâu?
+Nanlite là thương hiệu thiết bị chiếu sáng chuyên nghiệp đến từ Trung Quốc. Nanlite chuyên nghiên cứu và sản xuất các thiết bị chiếu sáng phục vụ nhiếp ảnh, quay phim, livestream, studio và sản xuất nội dung chuyên nghiệp. Các sản phẩm của hãng hiện được phân phối tại nhiều quốc gia trên thế giới ạ Xuất xứ sản xuất của từng sản phẩm cụ thể có thể được đối chiếu trên tem nhãn hoặc bao bì sản phẩm.
+
+### FAQ-039 | Ulanzi có xuất xứ từ đâu?
+Ulanzi là thương hiệu phụ kiện nhiếp ảnh và quay phim đến từ Trung Quốc. Ulanzi chuyên nghiên cứu, thiết kế và sản xuất các thiết bị, phụ kiện phục vụ nhiếp ảnh, quay phim, livestream, vlog và sáng tạo nội dung. Thương hiệu được biết đến với thiết kế tiện dụng, tính linh hoạt cao và mức giá phù hợp với nhiều đối tượng người dùng.
+
+### FAQ-040 | OBSBOT có xuất xứ từ đâu?
+OBSBOT là thương hiệu thiết bị ghi hình thông minh đến từ Trung Quốc, chuyên nghiên cứu và phát triển các sản phẩm camera tích hợp công nghệ trí tuệ nhân tạo (AI), phục vụ livestream, hội nghị trực tuyến, quay phim và sáng tạo nội dung. OBSBOT webcam nổi bật với công nghệ AI theo dõi chủ thể, tự động lấy khung hình và điều khiển bằng cử chỉ.
+
+### FAQ-041 | Viltrox có xuất xứ từ đâu?
+Viltrox là thương hiệu thiết bị và phụ kiện nhiếp ảnh đến từ Trung Quốc, chuyên nghiên cứu, thiết kế và sản xuất ống kính máy ảnh, ngàm chuyển đổi ống kính, màn hình giám sát và thiết bị chiếu sáng phục vụ nhiếp ảnh, quay phim chuyên nghiệp.
+
+### FAQ-042 | Zhiyun xuất xứ từ đâu?
+Zhiyun là thương hiệu thiết bị hỗ trợ quay phim và nhiếp ảnh đến từ Trung Quốc, chuyên nghiên cứu và sản xuất các dòng gimbal chống rung cho điện thoại, máy ảnh, máy quay và thiết bị chiếu sáng phục vụ quay phim, livestream, vlog và sáng tạo nội dung.
+
+### FAQ-043 | Comica xuất xứ từ đâu?
+Comica là thương hiệu thiết bị âm thanh đến từ Trung Quốc, chuyên nghiên cứu, thiết kế và sản xuất các dòng micro không dây, micro shotgun, micro thu âm và phụ kiện âm thanh phục vụ quay phim, livestream, phỏng vấn, vlog và sáng tạo nội dung.
+
+### FAQ-044 | Fifine xuất xứ quốc gia nào?
+FIFINE là thương hiệu thiết bị âm thanh đến từ Trung Quốc, chuyên nghiên cứu, thiết kế và sản xuất các dòng micro thu âm, micro gaming, micro podcast, thiết bị trộn âm thanh và phụ kiện phục vụ livestream, hội họp trực tuyến và sáng tạo nội dung.
+
+### FAQ-045 | Kase xuất xứ từ đâu?
+Kase là thương hiệu thiết bị và phụ kiện nhiếp ảnh đến từ Trung Quốc, chuyên nghiên cứu và sản xuất các dòng kính lọc (filter) dành cho ống kính máy ảnh, điện thoại và thiết bị quay phim. Kase nổi bật với các dòng kính lọc quang học, kính lọc từ tính, kính lọc giảm sáng và kính lọc phân cực, phục vụ nhiếp ảnh phong cảnh, kiến trúc và quay phim chuyên nghiệp.
+
+### FAQ-046 | Telesin xuất xứ từ đâu?
+TELESIN là thương hiệu phụ kiện nhiếp ảnh và quay phim đến từ Trung Quốc, chuyên nghiên cứu, thiết kế và sản xuất phụ kiện dành cho camera hành động (Action Camera), điện thoại và các thiết bị ghi hình. TELESIN nổi bật với các sản phẩm hỗ trợ quay phim thể thao, du lịch, vlog và sáng tạo nội dung, có thiết kế linh hoạt và khả năng tương thích với nhiều dòng thiết bị như GoPro, DJI Osmo Action và Insta360.
+
+### FAQ-047 | Synco xuất xứ từ đâu?
+SYNCO là thương hiệu thiết bị âm thanh đến từ Trung Quốc, chuyên nghiên cứu, thiết kế và sản xuất các dòng micro thu âm, micro không dây và phụ kiện âm thanh phục vụ quay phim, livestream, phỏng vấn, podcast và sáng tạo nội dung. SYNCO tập trung phát triển các thiết bị thu âm có thiết kế nhỏ gọn, linh hoạt, phù hợp với cả người dùng phổ thông và nhà sáng tạo nội dung chuyên nghiệp.
+
+## NANLITE – thiết bị chiếu sáng
+
+### FAQ-075 | Tôi mới bắt đầu quay phim, nên mua đèn Nanlite nào?
+Anh/Chị vui lòng cho Shop biết nhu cầu sử dụng, diện tích không gian quay, điều kiện ánh sáng và ngân sách dự kiến. Shop sẽ tư vấn dòng đèn có công suất và tính năng phù hợp.
 
 ### FAQ-076 | Đèn Nanlite có sử dụng để livestream được không?
 Có. Nanlite có nhiều dòng đèn phù hợp cho livestream bán hàng, quay video, review sản phẩm và xây dựng studio. Tùy vào diện tích không gian và nhu cầu chiếu sáng, Shop sẽ tư vấn công suất đèn và phụ kiện tản sáng phù hợp.
@@ -24,6 +59,9 @@ Tùy từng model, đèn Nanlite có thể sử dụng nguồn điện trực ti
 
 ### FAQ-082 | Đèn Nanlite có tích hợp pin bên trong không?
 Một số dòng đèn Nanlite có tích hợp pin để thuận tiện sử dụng ngoài trời. Những dòng khác cần sử dụng bộ nguồn hoặc pin rời. Anh/Chị vui lòng cung cấp model để Shop kiểm tra.
+
+### FAQ-083 | Đèn có vừa sạc vừa sử dụng được không?
+Khả năng vừa sạc vừa sử dụng phụ thuộc vào thiết kế nguồn điện của từng model. Anh/Chị vui lòng gửi tên sản phẩm để Shop kiểm tra thông tin và hướng dẫn sử dụng an toàn theo khuyến cáo của hãng.
 
 ### FAQ-084 | Đèn Nanlite có đi kèm chân đèn không?
 Chân đèn có thể được bán riêng hoặc đi kèm tùy theo bộ sản phẩm và chương trình bán hàng. Anh/Chị vui lòng kiểm tra phân loại sản phẩm hoặc gửi model để Shop xác nhận danh sách phụ kiện đi kèm.
@@ -55,7 +93,10 @@ Hiện tượng nhấp nháy có thể liên quan đến nguồn điện, tốc 
 ### FAQ-093 | Đèn Nanlite có chống nước không?
 Khả năng chống bụi và chống nước phụ thuộc vào tiêu chuẩn bảo vệ của từng model. Anh/Chị không nên sử dụng đèn dưới trời mưa hoặc trong môi trường ẩm ướt nếu sản phẩm không được hãng công bố hỗ trợ điều kiện đó.
 
-## ULANZI
+## ULANZI – phụ kiện quay chụp
+
+### FAQ-094 | Tôi nên mua tripod Ulanzi nào?
+Anh/Chị vui lòng cung cấp thông tin thiết bị đang sử dụng, trọng lượng thiết bị, chiều cao tripod mong muốn, nhu cầu quay chụp và ngân sách dự kiến. Shop sẽ tư vấn sản phẩm phù hợp.
 
 ### FAQ-095 | Tripod Ulanzi có sử dụng được cho điện thoại không?
 Nhiều dòng tripod Ulanzi có hỗ trợ sử dụng điện thoại thông qua ngàm kẹp tích hợp hoặc ngàm kẹp rời. Anh/Chị vui lòng cung cấp model tripod và điện thoại để Shop kiểm tra khả năng tương thích.
@@ -66,6 +107,9 @@ Anh/Chị cần kiểm tra chuẩn kết nối, tải trọng và khả năng ch
 ### FAQ-097 | Tripod này chịu được tải trọng bao nhiêu?
 Mỗi dòng tripod Ulanzi có tải trọng tối đa khác nhau. Anh/Chị vui lòng cung cấp model để Shop kiểm tra thông số chính xác. Khi sử dụng, Anh/Chị cần tính cả trọng lượng máy ảnh, ống kính và các phụ kiện gắn thêm.
 
+### FAQ-098 | Tripod này kéo dài tối đa bao nhiêu?
+Chiều cao tối đa và chiều dài khi thu gọn sẽ tùy thuộc vào từng model tripod. Anh/Chị vui lòng gửi tên hoặc hình ảnh sản phẩm để Shop kiểm tra thông số chính xác.
+
 ### FAQ-099 | Tripod nhôm và tripod carbon khác nhau như thế nào?
 Tripod hợp kim nhôm thường có mức giá dễ tiếp cận, trong khi tripod carbon thường nhẹ hơn và có khả năng giảm rung tốt, phù hợp với nhu cầu di chuyển thường xuyên. Độ ổn định và tải trọng thực tế vẫn phụ thuộc vào thiết kế của từng model.
 
@@ -74,6 +118,9 @@ Tùy vào thiết kế đầu tripod hoặc ngàm kẹp điện thoại, một s
 
 ### FAQ-101 | Tripod có tháo rời hoặc thay đầu bi được không?
 Một số dòng tripod hỗ trợ tháo rời và thay thế đầu bi, trong khi một số dòng sử dụng thiết kế cố định. Anh/Chị vui lòng gửi model tripod và đầu bi muốn lắp để Shop kiểm tra chuẩn kết nối.
+
+### FAQ-102 | Tripod có đi kèm remote Bluetooth không?
+Remote Bluetooth sẽ được trang bị tùy theo từng model và bộ sản phẩm. Anh/Chị vui lòng gửi thông tin sản phẩm để Shop xác nhận phụ kiện đi kèm.
 
 ### FAQ-103 | Remote Bluetooth không kết nối được với điện thoại?
 Anh/Chị vui lòng kiểm tra pin của remote, bật Bluetooth trên điện thoại và thực hiện ghép nối theo hướng dẫn sử dụng. Nếu vẫn không kết nối được, Anh/Chị vui lòng cung cấp model remote và điện thoại để Shop hỗ trợ.
@@ -114,13 +161,19 @@ Mỗi ngàm kẹp có phạm vi kích thước và tải trọng hỗ trợ khá
 ### FAQ-115 | Đèn LED Ulanzi có điều chỉnh được độ sáng không?
 Nhiều dòng đèn LED Ulanzi có hỗ trợ điều chỉnh độ sáng, nhiệt độ màu hoặc hiệu ứng RGB. Các tính năng và phạm vi điều chỉnh sẽ khác nhau tùy theo từng model.
 
+### FAQ-116 | Đèn LED Ulanzi sử dụng được bao lâu sau mỗi lần sạc?
+Thời lượng sử dụng phụ thuộc vào dung lượng pin, mức độ sáng, chế độ hoạt động và điều kiện sử dụng thực tế. Anh/Chị vui lòng cung cấp model sản phẩm để Shop kiểm tra thông số thời lượng pin do hãng công bố.
+
 ### FAQ-117 | Magic Arm là gì và dùng để làm gì?
 Magic Arm là tay đỡ có khớp điều chỉnh linh hoạt, thường được sử dụng để gắn màn hình, đèn LED, micro, điện thoại hoặc các phụ kiện quay chụp. Anh/Chị cần kiểm tra tải trọng, chiều dài tay đỡ và chuẩn kết nối trước khi lựa chọn.
 
 ### FAQ-118 | Ulanzi có phụ kiện sử dụng cho GoPro, DJI Osmo Action và Insta360 không?
 Có. Ulanzi cung cấp nhiều dòng phụ kiện hỗ trợ camera hành động như gậy selfie, tripod, ngàm chuyển đổi, ngàm kẹp và các thiết bị hỗ trợ quay chụp. Anh/Chị vui lòng cung cấp tên và model camera đang sử dụng để Shop tư vấn đúng phụ kiện tương thích.
 
-## OBSBOT
+## OBSBOT – camera và webcam
+
+### FAQ-119 | Tôi nên mua webcam OBSBOT nào?
+Anh/Chị vui lòng cho Shop biết nhu cầu sử dụng như họp trực tuyến, livestream bán hàng, giảng dạy, gaming hay quay video chuyên nghiệp, cùng mức ngân sách dự kiến. Shop sẽ tư vấn dòng webcam phù hợp.
 
 ### FAQ-120 | OBSBOT Tiny và OBSBOT Meet khác nhau như thế nào?
 OBSBOT Tiny nổi bật với hệ thống gimbal điều khiển góc quay và công nghệ AI theo dõi chủ thể. OBSBOT Meet tập trung vào thiết kế nhỏ gọn, thuận tiện cho hội họp, livestream và làm việc trực tuyến. Thông số và tính năng cụ thể sẽ khác nhau tùy từng model.
@@ -194,7 +247,10 @@ Anh/Chị vui lòng kiểm tra chế độ AI Tracking đã được bật chưa
 ### FAQ-143 | Webcam OBSBOT bị giật, lag hoặc mất hình khi livestream?
 Tình trạng này có thể liên quan đến cổng USB, dây kết nối, cấu hình máy tính, đường truyền mạng hoặc thiết lập độ phân giải và tốc độ khung hình. Anh/Chị vui lòng cung cấp model camera, phần mềm livestream và video tình trạng thực tế để Shop hỗ trợ kiểm tra.
 
-## VILTROX
+## VILTROX – ống kính
+
+### FAQ-144 | Tôi nên mua ống kính Viltrox nào?
+Anh/Chị vui lòng cung cấp model máy ảnh, nhu cầu chụp ảnh hoặc quay phim, tiêu cự mong muốn và ngân sách dự kiến. Shop sẽ tư vấn dòng ống kính phù hợp với thiết bị và mục đích sử dụng.
 
 ### FAQ-145 | Ống kính Viltrox có tốt không?
 Viltrox cung cấp nhiều dòng ống kính với các phân khúc khác nhau, nổi bật về khẩu độ, chất lượng quang học và mức giá cạnh tranh. Anh/Chị có thể lựa chọn sản phẩm phù hợp với nhu cầu chụp chân dung, phong cảnh, đường phố hoặc quay phim.
@@ -268,7 +324,10 @@ Tối góc và viền tím có thể là các hiện tượng quang học xuất
 ### FAQ-168 | Tôi nên vệ sinh và bảo quản ống kính Viltrox như thế nào?
 Anh/Chị nên bảo quản ống kính ở nơi khô ráo, sử dụng nắp bảo vệ khi không dùng đến và vệ sinh bằng dụng cụ chuyên dụng dành cho thiết bị quang học. Có thể sử dụng tủ chống ẩm để hạn chế nguy cơ nấm mốc. Anh/Chị không nên sử dụng hóa chất tẩy rửa không phù hợp hoặc tự ý tháo rời các thấu kính bên trong sản phẩm.
 
-## ZHIYUN
+## ZHIYUN – gimbal
+
+### FAQ-169 | Tôi nên mua gimbal Zhiyun nào?
+Anh/Chị vui lòng cung cấp model điện thoại hoặc máy ảnh, ống kính đang sử dụng, nhu cầu quay phim và ngân sách dự kiến. Shop sẽ tư vấn dòng gimbal phù hợp với trọng lượng thiết bị và mục đích sử dụng.
 
 ### FAQ-170 | Gimbal Zhiyun SMOOTH, WEEBILL và CRANE khác nhau như thế nào?
 Mỗi dòng gimbal được thiết kế cho những nhu cầu khác nhau: + SMOOTH: Dành chủ yếu cho điện thoại thông minh. + WEEBILL: Hướng đến nhu cầu quay phim bằng máy ảnh với thiết kế linh hoạt. + CRANE: Có nhiều lựa chọn dành cho máy ảnh và hệ thống quay phim chuyên nghiệp. Anh/Chị cần lựa chọn dựa trên khả năng tương thích và tải trọng của từng model.
@@ -312,6 +371,9 @@ Nhiều dòng gimbal Zhiyun có thể sử dụng các chức năng chống rung
 ### FAQ-183 | Tại sao phải cân bằng gimbal trước khi sử dụng?
 Cân bằng thiết bị đúng cách giúp giảm tải cho động cơ, hạn chế rung lắc, giảm tiêu hao pin và tăng độ ổn định khi quay phim. Đối với các model yêu cầu cân bằng thủ công, Anh/Chị cần hoàn thành thao tác này và mở các khóa trục theo hướng dẫn trước khi bật nguồn.
 
+### FAQ-184 | Gimbal Zhiyun có thể vừa sạc vừa sử dụng không?
+Khả năng vừa sạc vừa sử dụng phụ thuộc vào thiết kế nguồn điện của từng model. Anh/Chị vui lòng cung cấp mã sản phẩm để Shop kiểm tra và hướng dẫn sử dụng đúng theo khuyến cáo của hãng.
+
 ### FAQ-185 | Gimbal bị rung mạnh hoặc phát ra tiếng kêu bất thường?
 Anh/Chị vui lòng tắt nguồn gimbal và kiểm tra lại tải trọng, khả năng cân bằng thiết bị, các khóa trục và vật cản trong quá trình hoạt động. Nếu tình trạng vẫn tiếp diễn, Anh/Chị vui lòng gửi video thực tế cùng model gimbal và thiết bị đang sử dụng để bộ phận kỹ thuật kiểm tra.
 
@@ -324,16 +386,25 @@ Anh/Chị vui lòng kiểm tra lại cách cân bằng thiết bị và đặt g
 ### FAQ-188 | Gimbal tự động tắt hoặc chuyển sang chế độ chờ khi đang sử dụng?
 Tình trạng này có thể liên quan đến dung lượng pin, quá tải động cơ, khóa trục, nhiệt độ hoặc chế độ bảo vệ của thiết bị. Anh/Chị vui lòng cung cấp model gimbal, thông báo lỗi và video tình trạng thực tế để Shop hỗ trợ kiểm tra nguyên nhân.
 
-## ZHIYUN
+## ZHIYUN – đèn chiếu sáng
 
 ### FAQ-189 | Đèn Zhiyun M40 SE dùng để làm gì?
 Zhiyun FIVERAY M40 SE là đèn LED trợ sáng cầm tay có thiết kế nhỏ gọn, phù hợp cho quay vlog, livestream, chụp ảnh chân dung, chụp sản phẩm, đồ ăn và quay chụp trong môi trường thiếu sáng.
+
+### FAQ-190 | Zhiyun M40 SE và M40 Combo khác nhau như thế nào?
+Hai sản phẩm đều là đèn LED trợ sáng cầm tay nhưng có sự khác biệt về công suất, trọng lượng, nhiệt độ màu và thời lượng sử dụng. + Công suất đầu ra — FIVERAY M40 SE: 33W; FIVERAY M40 Combo: 40W. + Nhiệt độ màu — FIVERAY M40 SE: 2700–8500K; FIVERAY M40 Combo: 2700–6200K. + Trọng lượng thân đèn — FIVERAY M40 SE: 250g; FIVERAY M40 Combo: 320g. + Dung lượng pin — FIVERAY M40 SE: 2600mAh; FIVERAY M40 Combo: 2600mAh. + Thời lượng ở mức tối đa theo hãng — FIVERAY M40 SE: 44 phút; FIVERAY M40 Combo: 29 phút. + Điều chỉnh độ sáng — FIVERAY M40 SE: Có; FIVERAY M40 Combo: Có. + Sạc nhanh PD — FIVERAY M40 SE: Có; FIVERAY M40 Combo: Có. + Ánh sáng RGB — FIVERAY M40 SE: Không; FIVERAY M40 Combo: Không. + Tản nhiệt chủ động — FIVERAY M40 SE: Có; FIVERAY M40 Combo: Có. M40 SE phù hợp với khách hàng ưu tiên trọng lượng nhẹ, dải nhiệt độ màu rộng và tính di động. M40 Combo phù hợp với khách hàng cần công suất đầu ra 40W. Độ sáng thực tế còn phụ thuộc vào thiết kế quang học và điều kiện đo.
 
 ### FAQ-191 | Zhiyun M40 SE và M40 SE Combo khác nhau như thế nào?
 Hai phiên bản sử dụng cùng model đèn FIVERAY M40 SE. Sự khác biệt chủ yếu nằm ở bộ phụ kiện đi kèm. + Đèn M40 SE — M40 SE Standard: Có; M40 SE Combo: Có. + Tấm tản sáng dạng cứng — M40 SE Standard: Có; M40 SE Combo: Có. + Tấm tản sáng silicone — M40 SE Standard: —; M40 SE Combo: Có. + Đầu bi đa hướng — M40 SE Standard: —; M40 SE Combo: Có. + Cáp USB-C — M40 SE Standard: Có; M40 SE Combo: Có. Phiên bản Combo phù hợp với khách hàng cần linh hoạt hơn khi lắp đặt và điều chỉnh ánh sáng. Danh sách phụ kiện cần được đối chiếu với phân loại sản phẩm thực tế của Shop trước khi đặt hàng.
 
 ### FAQ-192 | Zhiyun M40 SE có pin tích hợp không?
 Có. Zhiyun M40 SE được trang bị pin tích hợp dung lượng 2600mAh, cho phép sử dụng linh hoạt mà không cần kết nối nguồn điện trực tiếp.
+
+### FAQ-193 | Zhiyun M40 SE sử dụng được bao lâu sau mỗi lần sạc?
+Theo thông số thử nghiệm của hãng tại nhiệt độ màu 2700K, thời lượng sử dụng của Zhiyun M40 SE như sau: + 25% — Thời lượng sử dụng: Khoảng 3 giờ 6 phút. + 50% — Thời lượng sử dụng: Khoảng 1 giờ 31 phút. + 100% — Thời lượng sử dụng: Khoảng 44 phút. Thời lượng thực tế có thể thay đổi tùy theo nhiệt độ màu, môi trường sử dụng và tình trạng pin của sản phẩm.
+
+### FAQ-194 | Zhiyun M40 Combo sử dụng được bao lâu?
+Zhiyun FIVERAY M40 có thể hoạt động khoảng 29 phút ở mức công suất tối đa 40W và có thể sử dụng lâu hơn khi giảm công suất chiếu sáng. Thời lượng thực tế phụ thuộc vào thiết lập và tình trạng pin.
 
 ### FAQ-195 | Zhiyun M40 SE và M40 có vừa sạc vừa sử dụng được không?
 Có. Cả hai model đều hỗ trợ cấp nguồn qua USB-C PD trong quá trình sử dụng. Tuy nhiên, Anh/Chị cần sử dụng bộ sạc và dây cáp đáp ứng yêu cầu công suất của từng model để đảm bảo đèn hoạt động ổn định.
@@ -347,7 +418,10 @@ Có. Zhiyun M40 SE hỗ trợ kết nối thông qua ren 1/4 inch, cho phép l�
 ### FAQ-198 | Zhiyun M40 SE có đủ sáng để livestream không?
 Zhiyun M40 SE phù hợp với livestream cá nhân, quay video cận cảnh, livestream bán hàng tại bàn và không gian nhỏ. Đối với studio rộng, livestream toàn thân hoặc cần chiếu sáng từ khoảng cách xa, Anh/Chị vui lòng cung cấp diện tích, khoảng cách và nhu cầu chiếu sáng để Shop tư vấn công suất phù hợp.
 
-## COMICA
+## COMICA – micro
+
+### FAQ-199 | Tôi nên mua micro Comica nào?
+Anh/Chị vui lòng cung cấp thông tin thiết bị đang sử dụng, nhu cầu thu âm, số lượng người nói và ngân sách dự kiến. Shop sẽ tư vấn dòng micro Comica phù hợp cho quay phim, phỏng vấn, livestream hoặc sáng tạo nội dung.
 
 ### FAQ-200 | Micro Comica có sử dụng được cho điện thoại không?
 Comica có nhiều dòng micro hỗ trợ kết nối điện thoại thông qua cổng USB-C, Lightning hoặc cổng âm thanh 3.5mm tương thích. Anh/Chị vui lòng cung cấp model điện thoại và micro để Shop tư vấn đúng phiên bản hoặc phụ kiện chuyển đổi cần thiết.
@@ -406,7 +480,10 @@ Anh/Chị vui lòng kiểm tra chế độ Mute, dây kết nối, cổng âm th
 ### FAQ-218 | Micro Comica bị mất tiếng hoặc chập chờn khi đang thu âm?
 Tình trạng này có thể liên quan đến khoảng cách giữa bộ phát và bộ thu, vật cản, nhiễu sóng, dung lượng pin hoặc dây kết nối. Anh/Chị vui lòng thử sử dụng ở khoảng cách gần hơn, hạn chế vật cản, kiểm tra nguồn điện và kết nối. Nếu tình trạng vẫn tiếp diễn, Shop sẽ tiếp nhận thông tin để bộ phận kỹ thuật kiểm tra nguyên nhân cụ thể.
 
-## FIFINE
+## FIFINE – micro và mixer
+
+### FAQ-219 | Tôi nên mua micro FIFINE nào?
+Anh/Chị vui lòng cho Shop biết nhu cầu sử dụng như gaming, livestream, podcast, thu âm giọng nói, ca hát hoặc họp trực tuyến, cùng thiết bị đang sử dụng và ngân sách dự kiến. Shop sẽ tư vấn dòng micro phù hợp.
 
 ### FAQ-220 | Micro Dynamic và micro Condenser khác nhau như thế nào?
 Đây là hai công nghệ thu âm khác nhau. + Độ nhạy thông thường — Dynamic: Thấp hơn; Condenser: Cao hơn. + Khoảng cách thu âm — Dynamic: Thường đặt gần miệng; Condenser: Linh hoạt tùy model. + Thu âm môi trường — Dynamic: Có thể hạn chế tốt khi thu gần; Condenser: Dễ thu thêm âm thanh môi trường. + Nhu cầu sử dụng — Dynamic: Podcast, gaming, livestream; Condenser: Vocal, thu âm studio, nhạc cụ. + Không gian sử dụng — Dynamic: Phù hợp nhiều không gian chưa xử lý âm học; Condenser: Phát huy tốt trong không gian được xử lý âm học. Anh/Chị nên lựa chọn dựa trên môi trường thu âm, hướng thu và mục đích sử dụng thực tế.
@@ -465,7 +542,78 @@ Tình trạng này có thể liên quan đến dây kết nối, cổng USB, m�
 ### FAQ-238 | Máy tính nhận micro FIFINE nhưng không thu được âm thanh?
 Anh/Chị vui lòng kiểm tra chế độ Mute trên micro, quyền truy cập micro của hệ điều hành và thiết bị đầu vào được lựa chọn trong phần mềm. Anh/Chị có thể thử thu âm bằng ứng dụng ghi âm mặc định của máy tính để xác định tình trạng. Nếu vẫn không thu được âm thanh, Shop sẽ hỗ trợ kiểm tra thêm thông tin kết nối và model sản phẩm.
 
-## SYNCO
+## TELESIN – phụ kiện camera
+
+### FAQ-239 | Phụ kiện TELESIN sử dụng được cho những thiết bị nào?
+TELESIN cung cấp nhiều phụ kiện dành cho GoPro, DJI Osmo Action, DJI Osmo Pocket, Insta360 và điện thoại thông minh. Anh/Chị vui lòng cung cấp model thiết bị đang sử dụng để Shop tư vấn đúng phụ kiện tương thích.
+
+### FAQ-240 | Phụ kiện GoPro có sử dụng được cho DJI Osmo Action không?
+Một số phụ kiện sử dụng chuẩn ngàm camera hành động có thể dùng chung giữa GoPro và DJI Osmo Action thông qua bộ chuyển ngàm phù hợp. Tuy nhiên, các phụ kiện như pin, khung bảo vệ, kính cường lực và vỏ chống nước thường được thiết kế riêng theo từng model.
+
+### FAQ-241 | Phụ kiện Insta360 X4 có sử dụng được cho Insta360 X5 không?
+Một số phụ kiện có chuẩn ren hoặc ngàm kết nối chung có thể sử dụng được cho cả hai thiết bị. Tuy nhiên, phụ kiện bảo vệ ống kính, pin, khung bảo vệ và vỏ chống nước cần kiểm tra khả năng tương thích riêng. Anh/Chị vui lòng gửi mã phụ kiện để Shop kiểm tra chính xác.
+
+### FAQ-242 | Phụ kiện TELESIN có sử dụng được cho điện thoại không?
+Nhiều phụ kiện TELESIN hỗ trợ điện thoại thông qua ngàm kẹp, ngàm từ tính hoặc bộ chuyển đổi phù hợp. Anh/Chị vui lòng cung cấp model điện thoại và phụ kiện muốn sử dụng để Shop tư vấn.
+
+### FAQ-243 | Phụ kiện TELESIN có bao gồm camera không?
+Các hình ảnh có camera hoặc điện thoại trên trang sản phẩm thường nhằm mục đích minh họa cách sử dụng. Anh/Chị vui lòng kiểm tra danh sách phụ kiện đi kèm và phân loại sản phẩm trước khi đặt hàng. Camera hoặc điện thoại không mặc định được bao gồm trong bộ phụ kiện.
+
+### FAQ-244 | Gậy selfie TELESIN có tự động tàng hình khi quay video không?
+Hiệu ứng gậy selfie tàng hình được tạo ra nhờ công nghệ ghép hình của camera 360 độ, không phải do bản thân gậy có khả năng tàng hình. Anh/Chị cần sử dụng camera 360 độ hỗ trợ tính năng này và lắp gậy đúng vị trí, đúng trục ống kính để đạt hiệu quả tốt nhất.
+
+### FAQ-245 | Gậy selfie carbon và hợp kim nhôm khác nhau như thế nào?
+Gậy selfie carbon thường có ưu điểm về trọng lượng và độ cứng, phù hợp với nhu cầu di chuyển thường xuyên. Gậy hợp kim nhôm thường có mức giá dễ tiếp cận và độ bền phù hợp với nhu cầu sử dụng phổ thông. Khả năng chịu tải và độ ổn định thực tế phụ thuộc vào từng model.
+
+### FAQ-246 | Gậy selfie TELESIN 3m có bị rung khi kéo dài hết mức không?
+Khi kéo dài gậy selfie đến mức tối đa, độ rung và độ võng có thể tăng lên do trọng lượng camera, lực gió và chuyển động của người dùng. Anh/Chị nên kéo gậy đến chiều dài phù hợp, khóa chặt các đoạn nối và hạn chế thao tác mạnh để đảm bảo an toàn cho thiết bị.
+
+### FAQ-247 | Gậy selfie TELESIN có sử dụng dưới nước được không?
+Chỉ những model được hãng công bố hỗ trợ sử dụng dưới nước mới phù hợp với hoạt động này. Anh/Chị không nên mặc định tất cả gậy selfie TELESIN đều chống nước. Sau khi sử dụng trong nước biển, Anh/Chị nên vệ sinh và bảo quản sản phẩm theo hướng dẫn của hãng.
+
+### FAQ-248 | Gậy selfie TELESIN có điều khiển chụp ảnh từ xa không?
+Một số dòng gậy selfie TELESIN có tích hợp hoặc đi kèm điều khiển từ xa. Khả năng kết nối và điều khiển chụp ảnh, quay video phụ thuộc vào model remote và thiết bị đang sử dụng.
+
+### FAQ-249 | Dây đeo cổ TELESIN có dùng được cho điện thoại không?
+Một số dòng dây đeo cổ TELESIN hỗ trợ điện thoại thông qua ngàm MagSafe, ngàm kẹp hoặc bộ chuyển đổi tương thích. Anh/Chị vui lòng cung cấp model dây đeo và điện thoại để Shop tư vấn đúng phụ kiện cần thiết.
+
+### FAQ-250 | Dây đeo cổ và dây đeo ngực khác nhau như thế nào?
+Dây đeo cổ phù hợp với nhu cầu quay góc nhìn thứ nhất (POV), quay vlog, nấu ăn và các hoạt động cần rảnh tay. Dây đeo ngực giúp cố định camera tại vùng ngực, phù hợp với nhiều hoạt động ngoài trời và vận động. Anh/Chị nên lựa chọn dựa trên góc quay, mức độ vận động và khả năng giữ thiết bị an toàn.
+
+### FAQ-251 | Tôi muốn gắn điện thoại vào dây đeo ngực TELESIN thì phải làm sao?
+Nếu dây đeo ngực sử dụng ngàm camera hành động, Anh/Chị cần trang bị thêm ngàm kẹp điện thoại và bộ chuyển đổi sang chuẩn ngàm tương thích. Shop sẽ kiểm tra chuẩn kết nối, trọng lượng điện thoại và model dây đeo để tư vấn bộ phụ kiện phù hợp.
+
+### FAQ-252 | Ngàm hút chân không TELESIN có gắn được trên xe ô tô không?
+Một số dòng ngàm hút chân không TELESIN được thiết kế để gắn camera trên bề mặt kính hoặc bề mặt phẳng, nhẵn. Anh/Chị cần kiểm tra tải trọng, điều kiện sử dụng, độ bám và khuyến cáo của hãng. Không nên sử dụng trên bề mặt bẩn, gồ ghề hoặc vị trí không bảo đảm an toàn. Khi lắp bên ngoài phương tiện, cần sử dụng đúng phụ kiện chuyên dụng và dây an toàn phù hợp.
+
+### FAQ-253 | Ngàm nam châm TELESIN có chắc chắn không?
+Lực giữ của ngàm nam châm phụ thuộc vào thiết kế sản phẩm, trọng lượng thiết bị, vật liệu bề mặt và điều kiện sử dụng. Anh/Chị cần kiểm tra độ chắc chắn trước khi quay, đặc biệt khi sử dụng trong môi trường rung lắc hoặc vận động mạnh. Không nên chỉ dựa vào lực hút nam châm nếu thiết bị có nguy cơ rơi.
+
+### FAQ-254 | Pin TELESIN có phải pin chính hãng GoPro hoặc DJI không?
+Pin TELESIN là pin phụ kiện do thương hiệu TELESIN cung cấp, được thiết kế cho các model camera tương thích. Đây không phải pin nguyên bản mang thương hiệu GoPro hoặc DJI. Anh/Chị vui lòng kiểm tra đúng model camera và chính sách bảo hành của pin trước khi mua.
+
+### FAQ-255 | Pin TELESIN sử dụng được bao lâu?
+Thời lượng pin thực tế phụ thuộc vào dung lượng pin, độ phân giải video, tốc độ khung hình, nhiệt độ môi trường, chế độ chống rung và các tính năng đang sử dụng trên camera. Anh/Chị vui lòng cung cấp model pin và camera để Shop kiểm tra thông số phù hợp.
+
+### FAQ-256 | Bộ sạc TELESIN có sạc được pin chính hãng không?
+Một số bộ sạc TELESIN hỗ trợ cả pin TELESIN và pin nguyên bản của camera tương thích. Tuy nhiên, Anh/Chị cần kiểm tra đúng thế hệ pin, model bộ sạc và thông số cấp nguồn trước khi sử dụng.
+
+### FAQ-257 | Vỏ chống nước TELESIN có thể lặn sâu bao nhiêu mét?
+Độ sâu chống nước tối đa sẽ khác nhau tùy từng model vỏ bảo vệ. Anh/Chị vui lòng cung cấp mã sản phẩm để Shop kiểm tra thông số chính xác. Trước khi sử dụng, cần kiểm tra gioăng cao su, khóa bảo vệ và thử độ kín của vỏ khi chưa lắp camera theo hướng dẫn của hãng.
+
+### FAQ-258 | Khung Cage và vỏ chống nước khác nhau như thế nào?
+Khung Cage giúp bảo vệ thân camera ở mức độ nhất định và mở rộng khả năng gắn micro, đèn hoặc các phụ kiện khác. Vỏ chống nước được thiết kế để hạn chế nước xâm nhập trong phạm vi độ sâu và điều kiện do hãng công bố. Khung Cage thông thường không có chức năng chống nước.
+
+## SYNCO – micro và intercom
+
+### FAQ-259 | Tôi nên mua micro SYNCO nào?
+Anh/Chị vui lòng cung cấp thông tin về thiết bị đang sử dụng, số lượng người cần thu âm, môi trường quay chụp và ngân sách dự kiến. Shop sẽ tư vấn dòng micro phù hợp với nhu cầu quay vlog, phỏng vấn, livestream hoặc sản xuất video.
+
+### FAQ-260 | SYNCO G2 A1 và SYNCO G2 A2 khác nhau như thế nào?
+SYNCO G2 A1 là bộ micro gồm một bộ phát và một bộ thu, phù hợp với nhu cầu thu âm một người. SYNCO G2 A2 gồm hai bộ phát và một bộ thu, phù hợp với phỏng vấn, đối thoại và quay video hai người. Anh/Chị cần kiểm tra đúng phiên bản sản phẩm khi đặt hàng.
+
+### FAQ-261 | Micro SYNCO P1S và P2S khác nhau như thế nào?
+SYNCO P1S hướng đến nhu cầu thu âm một người, trong khi P2S được trang bị hai bộ phát, phù hợp với nhu cầu phỏng vấn hoặc thu âm hai người. Anh/Chị cần lựa chọn đúng phiên bản cổng kết nối tương thích với điện thoại đang sử dụng.
 
 ### FAQ-262 | Micro SYNCO có sử dụng được cho iPhone và Android không?
 SYNCO có nhiều dòng micro hỗ trợ điện thoại thông qua cổng Lightning, USB-C hoặc bộ chuyển đổi tương thích. Anh/Chị vui lòng cung cấp model điện thoại để Shop tư vấn đúng phiên bản micro, tránh mua nhầm cổng kết nối.
@@ -473,11 +621,17 @@ SYNCO có nhiều dòng micro hỗ trợ điện thoại thông qua cổng Light
 ### FAQ-263 | Micro SYNCO có khử tiếng ồn môi trường không?
 Một số dòng micro SYNCO được trang bị tính năng giảm tiếng ồn, giúp giọng nói rõ ràng hơn trong môi trường có tạp âm. Hiệu quả thực tế phụ thuộc vào mức độ tiếng ồn, vị trí micro và chế độ thu âm đang sử dụng. Tính năng này không thể loại bỏ hoàn toàn mọi âm thanh xung quanh.
 
+### FAQ-264 | Micro SYNCO có hỗ trợ ghi âm nội bộ không?
+Một số model như SYNCO G2 Mega có hỗ trợ ghi âm trực tiếp vào bộ nhớ của bộ phát. Tính năng này giúp tạo bản ghi dự phòng trong quá trình quay video. Không phải tất cả micro SYNCO đều được trang bị bộ nhớ ghi âm nội bộ. Anh/Chị vui lòng cung cấp model để Shop kiểm tra.
+
 ### FAQ-265 | Micro SYNCO có thể nghe kiểm âm trực tiếp bằng tai nghe không?
 Một số model được trang bị cổng tai nghe hỗ trợ nghe kiểm âm trực tiếp (Monitoring). Tính năng này giúp người dùng kiểm tra tín hiệu âm thanh trong quá trình ghi hình. Anh/Chị vui lòng cung cấp model micro để Shop kiểm tra cổng kết nối và cách sử dụng.
 
 ### FAQ-266 | Chế độ Safety Channel trên micro SYNCO có tác dụng gì?
 Safety Channel giúp tạo thêm một kênh âm thanh có mức tín hiệu thấp hơn kênh chính, nhằm hạn chế nguy cơ mất âm thanh do tín hiệu ghi quá lớn. Anh/Chị cần sử dụng thiết bị ghi âm và chế độ kết nối hỗ trợ các kênh âm thanh tương ứng để sử dụng tính năng này.
+
+### FAQ-267 | Micro SYNCO D2 có sử dụng được trực tiếp cho điện thoại không?
+SYNCO D2 là micro shotgun sử dụng kết nối XLR, cần nguồn cấp phù hợp và thiết bị xử lý âm thanh tương thích. Sản phẩm không được thiết kế để cắm trực tiếp vào cổng USB-C hoặc Lightning của điện thoại. Anh/Chị có thể cần Audio Interface hỗ trợ micro XLR và nguồn Phantom Power theo yêu cầu của sản phẩm.
 
 ### FAQ-268 | SYNCO XTALK là thiết bị gì?
 SYNCO XTALK là hệ thống tai nghe liên lạc nội bộ không dây (Wireless Intercom), hỗ trợ các thành viên trong cùng đội nhóm trao đổi thông tin trong quá trình làm việc. Sản phẩm phù hợp cho ekip quay phim, đội ngũ livestream, đạo diễn, cameraman, tổ chức sự kiện và các nhóm sản xuất nội dung.
@@ -506,7 +660,10 @@ Anh/Chị vui lòng kiểm tra dung lượng pin, trạng thái nguồn điện,
 ### FAQ-276 | Tai nghe SYNCO XTALK không nghe được tiếng của các thành viên khác?
 Anh/Chị vui lòng kiểm tra các nội dung sau: + Kiểm tra dung lượng pin và trạng thái nguồn điện. + Kiểm tra chế độ tắt tiếng và âm lượng. + Kiểm tra trạng thái ghép nối nhóm. + Kiểm tra khoảng cách giữa các thiết bị. + Kiểm tra phiên bản Firmware và chế độ hoạt động. Nếu vẫn chưa khắc phục được, Anh/Chị vui lòng gửi model tai nghe, số lượng thiết bị đang kết nối và video tình trạng thực tế để bộ phận kỹ thuật hỗ trợ.
 
-## BOYA
+## BOYA – micro
+
+### FAQ-277 | Tôi nên mua micro BOYA nào?
+Anh/Chị vui lòng cho Shop biết thiết bị đang sử dụng, nhu cầu thu âm, số lượng người nói và ngân sách dự kiến. Shop sẽ tư vấn dòng micro BOYA phù hợp với nhu cầu quay vlog, livestream, phỏng vấn, giảng dạy hoặc sản xuất nội dung.
 
 ### FAQ-278 | Các dòng micro BOYA khác nhau như thế nào?
 BOYA có nhiều dòng micro phục vụ các nhu cầu khác nhau. + BY-M1 Series — Đặc điểm: Micro cài áo có dây; Nhu cầu sử dụng: Giảng dạy, phỏng vấn. + BY-V Series — Đặc điểm: Micro không dây nhỏ gọn; Nhu cầu sử dụng: TikTok, vlog, livestream. + BOYA Mini — Đặc điểm: Micro không dây siêu nhỏ; Nhu cầu sử dụng: Sáng tạo nội dung, quay chụp di động. + BOYALINK — Đặc điểm: Micro không dây hỗ trợ nhiều thiết bị; Nhu cầu sử dụng: Quay phim, phỏng vấn. + BOYAMIC — Đặc điểm: Micro không dây với các tính năng thu âm nâng cao; Nhu cầu sử dụng: Sản xuất nội dung chuyên nghiệp. + CastMic — Đặc điểm: Micro phục vụ thu âm tại bàn; Nhu cầu sử dụng: Gaming, podcast, livestream. Thông số và tính năng cụ thể sẽ khác nhau tùy theo từng model.
@@ -562,7 +719,7 @@ Tình trạng tiếng vọng hoặc độ trễ có thể liên quan đến ph�
 ### FAQ-295 | Micro BOYA không sạc được hoặc hộp sạc không nhận micro?
 Anh/Chị vui lòng kiểm tra dung lượng pin hộp sạc, dây sạc, nguồn điện, vị trí đặt micro và các điểm tiếp xúc sạc. Nếu sản phẩm có dấu hiệu nóng bất thường, phồng pin hoặc có mùi khét, Anh/Chị vui lòng ngừng sử dụng và không tiếp tục sạc. Trường hợp chưa khắc phục được, Anh/Chị vui lòng cung cấp mã đơn hàng, model và video tình trạng thực tế để bộ phận kỹ thuật hỗ trợ.
 
-## KASE
+## KASE – kính lọc
 
 ### FAQ-296 | Kính lọc Kase có tốt không?
 Kase là thương hiệu chuyên sản xuất kính lọc quang học phục vụ nhiếp ảnh và quay phim. Nhiều dòng sản phẩm được trang bị kính quang học chất lượng cao, lớp phủ đa tầng, khả năng hạn chế phản xạ, bám nước và bụi bẩn. Anh/Chị có thể lựa chọn dòng kính lọc phù hợp với nhu cầu và ngân sách sử dụng.
