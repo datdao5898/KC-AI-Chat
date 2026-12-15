@@ -30,7 +30,7 @@ Các mục Thanh toán, Hóa đơn VAT, Giao hàng, Đổi trả, Hoàn tiền, 
 - Nếu đơn hiển thị đã giao mà anh/chị chưa nhận được, anh/chị kiểm tra giúp với người thân, lễ tân hoặc bảo vệ tại địa chỉ nhận; nếu vẫn chưa có, anh/chị gửi mã đơn để shop kiểm tra với đơn vị vận chuyển.
 
 ## Đổi trả
-- Hiện shop không áp dụng đổi trả theo nhu cầu. Nếu sản phẩm mới nhận bị lỗi do nhà sản xuất, shop đổi mới 1:1 trong 7 ngày kể từ ngày nhận hàng.
+- Hiện shop không áp dụng đổi trả theo nhu cầu. Nếu sản phẩm mới nhận bị lỗi do nhà sản xuất, shop đổi mới 1:1 trong 7 ngày kể từ ngày nhận hàng, khi sản phẩm, bao bì, phụ kiện còn đầy đủ và lỗi được kỹ thuật kiểm tra xác nhận. Khách gửi mã đơn, model và mô tả lỗi (ảnh/video nếu có) để kỹ thuật kiểm tra trước khi xác nhận đổi.
 - Nhận sai sản phẩm: anh/chị gửi mã đơn cùng hình ảnh sản phẩm nhận được để shop kiểm tra và đổi đúng sản phẩm.
 - Nhận thiếu sản phẩm hoặc phụ kiện: anh/chị gửi mã đơn, hình ảnh kiện hàng và video mở hàng nếu có; trường hợp giao thiếu, shop sẽ giao bù sau khi xác minh.
 - Sản phẩm bị trầy xước hoặc hư hỏng khi nhận: anh/chị giữ nguyên sản phẩm, bao bì và gửi hình ảnh/video tình trạng hàng để shop kiểm tra và hướng dẫn xử lý.

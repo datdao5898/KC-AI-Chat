@@ -107,10 +107,6 @@ function detectHandoff({ text, intent, aiError, ragProducts, aiSource = '' }) {
   return { needed: false };
 }
 
-function replyAlreadyMentionsStaffSupport(reply) {
-  return /(chuyển|nhân viên|tư vấn viên|số điện thoại|staff|phone number|contact you|confirm|support your order|员工|電話|电话|号码|联系|確認|确认)/i.test(String(reply || ''));
-}
-
 function handoffAppendText(lang) {
   if (lang === 'en') {
     return 'I have also forwarded this to KingCom staff for checking, to avoid giving incorrect advice. Please share your phone number or the exact model so our staff can support you faster.';
@@ -121,11 +117,13 @@ function handoffAppendText(lang) {
   return 'Dạ em đã chuyển thông tin này cho nhân viên KingCom kiểm tra để tránh tư vấn sai. Anh/chị cho em xin thêm số điện thoại hoặc model cụ thể để tư vấn viên hỗ trợ nhanh hơn ạ.';
 }
 
+// The handoff still alerts staff (Lark); the reply is no longer padded with "em đã chuyển
+// nhân viên… cho em xin số điện thoại hoặc model" (anh chose this on 2026-12-01: it was
+// appended to complete answers, e.g. after the judge's corrected reply). Only an empty
+// reply gets that sentence, so the customer is never left with nothing.
 function improveNoDataReply(reply, handoff, customerText = '') {
   if (!handoff?.needed || handoff.replyComplete) return reply;
-  if (!replyAlreadyMentionsStaffSupport(reply)) {
-    return `${reply}\n\n${handoffAppendText(detectMessageLanguage(customerText || reply))}`;
-  }
+  if (!String(reply || '').trim()) return handoffAppendText(detectMessageLanguage(customerText));
   return reply;
 }
 

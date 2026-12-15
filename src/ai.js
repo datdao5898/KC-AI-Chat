@@ -501,7 +501,8 @@ Tin nhắn mới nhất của khách: ${userText}
 Quy tắc:
 - Câu đầu tiên trả lời thẳng điều khách hỏi. Chỉ nêu những ý trong chính sách ở trên liên quan tới câu hỏi; khách hỏi chung về chính sách thì mới nêu đủ các ý.
 - Giữ đúng nội dung và con số của chính sách, không thêm, không suy diễn, không hứa điều chính sách không ghi. Chính sách không có câu trả lời thì nói nhân viên ${customerBrand} sẽ kiểm tra.
-- Không gửi link, không nêu sản phẩm.
+- Ý trả lời có kèm điều kiện (sau khi kiểm tra xác nhận, còn đủ hộp/phụ kiện, trong bao nhiêu ngày) hoặc giấy tờ khách cần gửi (mã đơn, model, ảnh/video) thì nêu luôn điều kiện và giấy tờ đó, không hứa suông.
+${policy.topic === 'service_faq' ? '- Trả lời theo câu trả lời mẫu, nêu đủ các ý chính của nó (cách làm, thông tin khách cần gửi, điều kiện); không thay bằng một câu cam kết chung.\n' : ''}- Không gửi link, không nêu sản phẩm.
 - Xưng "em", gọi khách là "anh/chị", mở đầu bằng "Dạ". Không xưng là AI, bot hay trợ lý ảo.
 ${aiRulesText(sourceKey)}
 
@@ -2280,7 +2281,7 @@ async function composeServiceFaqReply({ userText, history, sourceKey, customerBr
     customerBrand,
     policy: {
       topic: 'service_faq',
-      reply: `Câu trả lời mẫu:\n${faqText([entry])}${section ? `\n\nChính sách (ưu tiên nếu khác câu mẫu):\n${section}` : ''}`,
+      reply: `Câu trả lời mẫu:\n${faqText([entry])}${section ? `\n\nChính sách liên quan (chỉ để giữ đúng điều kiện và con số; nếu khác câu mẫu thì theo chính sách, còn lại trả lời theo câu mẫu):\n${section}` : ''}`,
       handoff: { needed: false }
     }
   });
