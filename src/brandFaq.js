@@ -230,7 +230,7 @@ ${candidates.map((item, index) => `${index + 1}. ${item.question}`).join('\n')}
 
 ${recent ? `Hội thoại gần đây:\n${recent}\n\n` : ''}Tin nhắn mới nhất: ${userText}
 
-Chỉ chọn khi khách thật sự đang hỏi hoặc gặp đúng việc đó. Chỉ trùng vài từ, khách đang cung cấp thông tin, ra yêu cầu khác hoặc nói chuyện khác thì trả lời 0. Trả lời đúng MỘT con số, không giải thích.`);
+Chỉ khi có từ 2 câu mẫu cùng một chủ đề mới xét thêm kiểu câu hỏi: khách hỏi cách làm ("làm sao biết, cách nào, kiểm tra thế nào") thì chọn câu hướng dẫn cách làm; khách hỏi xác nhận ("có… không, phải… không") thì chọn câu xác nhận. Một câu mẫu đúng chủ đề thì cứ chọn, dù khách hỏi theo kiểu nào. Chỉ chọn khi khách thật sự đang hỏi hoặc gặp đúng việc đó. Chỉ trùng vài từ, khách đang cung cấp thông tin, ra yêu cầu khác hoặc nói chuyện khác thì trả lời 0. Trả lời đúng MỘT con số, không giải thích.`);
     const number = Number((String(answer || '').match(/\d+/) || [0])[0]);
     picked = candidates[number - 1] || null;
   } catch (error) {

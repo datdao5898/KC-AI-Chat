@@ -207,7 +207,7 @@ Một số tính năng của sản phẩm có thể yêu cầu thiết bị tư�
 ### FAQ-073 | Sản phẩm có tem chính hãng không?
 Hình thức nhận diện hàng chính hãng sẽ tùy thuộc vào từng thương hiệu và dòng sản phẩm, chẳng hạn như tem bảo hành hoặc số Serial. Anh/Chị vui lòng cung cấp model để Shop hỗ trợ kiểm tra.
 
-### FAQ-074 | Làm thế nào để kiểm tra sản phẩm chính hãng?
+### FAQ-074 | Làm thế nào để kiểm tra sản phẩm chính hãng? | Làm sao biết hàng là chính hãng? | Cách phân biệt hàng chính hãng với hàng giả, hàng nhái? | Làm sao nhận biết hàng thật?
 Anh/Chị có thể kiểm tra thông qua tem nhãn, số Serial hoặc hệ thống xác thực chính hãng nếu thương hiệu có hỗ trợ. Shop sẽ hướng dẫn phương thức kiểm tra phù hợp với từng sản phẩm.
 
 ## Ưu đãi, giao nhận và hoàn tiền – bán hàng trực tiếp

@@ -23,3 +23,11 @@ test('the KingCom exchange policy states the check and what the customer sends',
   assert.match(line, /kiểm tra xác nhận/);
   assert.match(line, /mã đơn/);
 });
+
+// "làm sao em biết hàng bên shop là chính hãng" only reached FAQ-004 ("có phải chính hãng không":
+// "shop cam kết…"), not the how-to-check entry: it had no "kiểm tra" in it.
+test('a how-to-check genuine question reaches FAQ-074', () => {
+  const { matchServiceFaq } = require('../src/brandFaq');
+  const ids = matchServiceFaq({ userText: 'làm sao em biết hàng bên shop là chính hãng', sourceKey: 'website/kingcom' }).map(c => c.id);
+  assert.equal(ids[0], 'FAQ-074');
+});
