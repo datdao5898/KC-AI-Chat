@@ -103,8 +103,26 @@ function normalizeAccent(s) {
     .trim();
 }
 
+// Shorthand customers type that is not a product model: "ip18prm", "16 pro max", "len 2x".
+// "18prm" read as a model code found no product ("Telesin 18PRM is not in our catalog").
+const IPHONE_SUFFIX = { prm: 'pro max', promax: 'pro max', pm: 'pro max', 'pro max': 'pro max', pro: 'pro', plus: 'plus', pl: 'plus', mini: 'mini', max: 'max' };
+function expandCustomerShorthand(text) {
+  const raw = String(text || '');
+  if (!raw) return raw;
+  const suffix = s => IPHONE_SUFFIX[String(s || '').toLowerCase().replace(/\s+/g, ' ')] || '';
+  return raw
+    // "ip18prm", "iphone 16pm", "ip 15 pro max", "ip13"
+    .replace(/\b(?:ip|iphone|ifone)\s*(\d{1,2})\s*(pro\s*max|promax|prm|pm|pro|plus|pl|mini|max)?\b/gi,
+      (m, n, sfx) => `iphone ${n}${sfx ? ` ${suffix(sfx)}` : ''}`)
+    // "18prm", "15promax" without "ip": only the unambiguous Pro Max forms ("12pm" may be a time).
+    .replace(/\b(1[1-9])\s*(prm|promax)\b/gi, (m, n) => `iphone ${n} pro max`)
+    // "len 2x", "len macro": lens written without the s ("lên" keeps its accent and is not touched).
+    .replace(/\blen\b(?=\s*(?:\d+(?:[.,]\d+)?\s*x\b|macro|tele|wide|fisheye|anamorphic|chan dung|góc rộng|chân dung))/gi, 'lens')
+    .replace(/(\b(?:\d+(?:[.,]\d+)?x|macro|tele|wide|fisheye)\s+)len\b/gi, '$1lens');
+}
+
 function queryWords(query) {
-  return normalize(query)
+  return normalize(expandCustomerShorthand(query))
     .split(/\s+/)
     .filter(w => w.length > 1 && !STOPWORDS.has(w));
 }
@@ -532,7 +550,7 @@ function isModelToken(token) {
 // A short word followed by a number joins too ("Mini 2" -> "mini2", "BG 2" -> "bg2").
 // Joined codes are soft: they boost ranking but never exclude products.
 function modelCodes(text) {
-  const tokens = normalize(text).split(/\s+/).filter(Boolean);
+  const tokens = normalize(expandCustomerShorthand(text)).split(/\s+/).filter(Boolean);
   const hard = new Set();
   const soft = new Set();
   tokens.forEach((token, index) => {
@@ -649,6 +667,13 @@ function orderedTokenMatchScore(words, textWords) {
 }
 
 function searchProducts(query, topK = 8, options = {}) {
+  const expandedQuery = expandCustomerShorthand(query);
+  // "ip16 promax" alone answers "which phone?": it is not a product search. Before the
+  // shorthand was read it found nothing and the conversation's product was used; keep that.
+  if (expandedQuery !== String(query || '')
+    && !extractProductPageUrls(query).length
+    && significantQueryWords(expandedQuery).every(w => /^(iphone|pro|max|plus|mini|\d{1,2})$/.test(w))) return [];
+  query = expandedQuery;
   const products = loadProducts(options);
   const words = queryWords(query);
   const significantWords = significantQueryWords(query);
@@ -715,7 +740,10 @@ function searchProducts(query, topK = 8, options = {}) {
     const orderedNameMatches = orderedTokenMatchScore(significantWords, idx.nameTokens);
 
     if (scopeBrand && vendor && vendor !== scopeBrand && !vendor.includes(scopeBrand) && !scopeBrand.includes(vendor)) continue;
-    if (!matchesRequiredCategory(p, options.requiredCategory)) continue;
+    // A model the customer named (or that was read off their photo) is kept even when the
+    // guessed category does not fit: the 7RYMS WA2 voice amplifier was asked as "microphone".
+    if (!matchesRequiredCategory(p, options.requiredCategory)
+      && !(typeof options.categoryExempt === 'function' && options.categoryExempt(p))) continue;
     if (requestedProductUrls.length && !urlMatched) continue;
     if (identityWords.length && !urlMatched && !identityWords.some(w => idx.identityText.includes(w))) continue;
     // A product the customer linked to is never dropped by category heuristics.
@@ -725,7 +753,10 @@ function searchProducts(query, topK = 8, options = {}) {
       if (wantsFogMachine && !/\b(may tao khoi|tao khoi|smoke machine|fog machine|filmog|smoke b)\b/i.test(haystack)) continue;
       if (wantsLight && !idx.isLight) continue;
       if (wantsLens && !idx.isLens) continue;
-      if (wantsLens && !wantsMobileOrActionLens && idx.isMobileOrActionLens) continue;
+      // Phone lenses are left out of a plain "lens" search, unless the customer named their
+      // brand ("telesin lens 2x": Telesin only makes phone lenses).
+      if (wantsLens && !wantsMobileOrActionLens && idx.isMobileOrActionLens
+        && !(vendor && ` ${normQuery} `.includes(` ${vendor} `))) continue;
       if (wantsLandscapeLens && !idx.isLandscapeLens) continue;
       if (wantsAdapter && !idx.isLensAccessory) continue;
       if (wantsMicrophone) {
@@ -882,6 +913,7 @@ function buildContext(query, options = {}) {
 
 module.exports = {
   buildContext,
+  expandCustomerShorthand,
   searchProducts,
   modelCodes,
   isQuantityToken,

@@ -3444,6 +3444,12 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       || normalize(searchQuery).replace(new RegExp(`\\b${normalize(excludedBrand)}\\b`, 'g'), ' ').trim()
       || searchQuery;
   }
+  // The model the customer named beats the guessed product category (see rag.js).
+  const namedModelsForCategory = requestedModelTokens(userText);
+  const namedModelProduct = product => namedModelsForCategory.length > 0
+    && productMatchesRequestedModel(product, namedModelsForCategory);
+  const fitsRequiredCategory = product => matchesRequiredCategory(product, resolvedConversationContext.requested_category)
+    || namedModelProduct(product);
   const retrievalOptions = {
     sourceKey,
     topK: policyQuestion ? 0 : ((guidanceQuestion || specsQuestion) ? 1 : (excludedBrand ? 60 : 12)),
@@ -3451,13 +3457,14 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
     includeDescriptions: true,
     descriptionMaxChars: specsQuestion ? 3500 : 800,
     requiredCategory: resolvedConversationContext.requested_category || '',
+    categoryExempt: namedModelProduct,
     requireIdentityMatch: !isStartingPriceQuery(userText)
       && (isAvailabilityQuestion(userText) || isShortSpecificFollowUp(userText) || specsQuestion)
   };
   let retrieval = buildContext(searchQuery, retrievalOptions);
   let { context, products } = retrieval;
   if (retrievalOptions.requiredCategory) {
-    products = products.filter(product => matchesRequiredCategory(product, retrievalOptions.requiredCategory));
+    products = products.filter(fitsRequiredCategory);
   }
   if (resolvedConversationContext.alternative_product_request) {
     products = products.filter(product => !isSameProduct(product, resolvedConversationContext));
@@ -3486,7 +3493,7 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
         searchQuery = broaderQuery;
         ({ context, products } = retrieval);
         if (retrievalOptions.requiredCategory) {
-          products = products.filter(product => matchesRequiredCategory(product, retrievalOptions.requiredCategory));
+          products = products.filter(fitsRequiredCategory);
         }
         if (resolvedConversationContext.alternative_product_request) {
           products = products.filter(product => !isSameProduct(product, resolvedConversationContext));
