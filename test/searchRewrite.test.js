@@ -2,6 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { rewriteSearchQuery, cleanRewrite, buildRewritePrompt } = require('../src/searchRewrite');
 
+test.beforeEach(() => { process.env.SEARCH_REWRITE_MODE = 'on'; });
+test.afterEach(() => { delete process.env.SEARCH_REWRITE_MODE; });
+
 test('the rewrite is one line of search words, or nothing', () => {
   assert.equal(cleanRewrite('Telesin lens 2x cho iPhone 18 Pro Max'), 'Telesin lens 2x cho iPhone 18 Pro Max');
   assert.equal(cleanRewrite('"Telesin lens 2x"\nvì khách hỏi...'), 'Telesin lens 2x');
@@ -22,12 +25,7 @@ test('the rewrite asks for the customer\'s product and fails quietly', async () 
   assert.match(prompt, /telesin 18prm len 2x/);
   assert.match(prompt, /Khách: xin chào/);
   assert.equal(await rewriteSearchQuery({ userText: 'x', askModel: async () => { throw new Error('down'); } }), '');
-  const old = process.env.SEARCH_REWRITE_MODE;
   process.env.SEARCH_REWRITE_MODE = 'off';
-  try {
-    assert.equal(await rewriteSearchQuery({ userText: 'x', askModel: async () => 'Ulanzi' }), '');
-  } finally {
-    if (old === undefined) delete process.env.SEARCH_REWRITE_MODE; else process.env.SEARCH_REWRITE_MODE = old;
-  }
+  assert.equal(await rewriteSearchQuery({ userText: 'x', askModel: async () => 'Ulanzi' }), '');
   assert.match(buildRewritePrompt('a'), /NONE/);
 });

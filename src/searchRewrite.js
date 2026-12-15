@@ -13,7 +13,9 @@ const { chatCompletion } = require('./llmClient');
 const LOG_FILE = path.join(__dirname, '..', 'data', 'search_rewrite.log');
 
 function searchRewriteMode() {
-  const mode = String(process.env.SEARCH_REWRITE_MODE || 'on').trim().toLowerCase();
+  // Under `node --test` it is off unless a test turns it on: no model calls, no log lines.
+  const fallback = process.env.NODE_TEST_CONTEXT ? 'off' : 'on';
+  const mode = String(process.env.SEARCH_REWRITE_MODE || fallback).trim().toLowerCase();
   return ['on', 'shadow', 'off'].includes(mode) ? mode : 'on';
 }
 
