@@ -46,6 +46,7 @@ const {
 } = require('./conversationContext');
 const { structuredMessageSearchText, isMultiItemQuoteRequest } = require('./customerIntentParser');
 const { buildStaffStylePromptBlock } = require('./staffStyle');
+const { rewriteSearchQuery, logSearchRewrite, searchRewriteMode } = require('./searchRewrite');
 const { runAgent, agentMode, agentEligible, logShadow } = require('./agent');
 
 async function callOpenAI(prompt, timeoutMs, modelOverride) {
@@ -3522,6 +3523,40 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       products = explicitProducts.map(product => applyAskedVariant(product, userText));
       context = products.map((product, index) => productLine(product, index + 1)).join('\n\n');
     }
+  }
+  // Nothing found for a product question: let a small model rewrite the words ("telesin
+  // 18prm len 2x" -> "Telesin lens 2x cho iPhone 18 Pro Max") and search once more.
+  if (
+    !products.length
+    && !policyQuestion
+    && !guidanceQuestion
+    && hasSpecificProductQuery(userText, intent)
+    && searchRewriteMode() !== 'off'
+  ) {
+    const rewritten = await rewriteSearchQuery({ userText: stripInternalAnalysis(userText) || userText, history });
+    let found = [];
+    if (rewritten && normalize(rewritten) !== normalize(searchQuery)) {
+      const retry = buildContext(rewritten, { ...retrievalOptions, requireIdentityMatch: false });
+      // A model in the rewrite (or one the customer named) must be carried by what is kept.
+      const rewriteModels = [...new Set([...requestedModelTokens(rewritten), ...namedModelsForCategory])];
+      found = (retry.products || [])
+        .filter(fitsRequiredCategory)
+        .filter(notExcludedBrand)
+        .filter(product => !resolvedConversationContext.alternative_product_request || !isSameProduct(product, resolvedConversationContext))
+        .filter(product => !rewriteModels.length || productMatchesRequestedModel(product, rewriteModels));
+      if (found.length && searchRewriteMode() === 'on') {
+        searchQuery = rewritten;
+        products = found;
+        context = retry.context;
+      }
+    }
+    logSearchRewrite({
+      userText: String(userText || '').slice(0, 300),
+      searchQuery: String(searchQuery || '').slice(0, 200),
+      rewritten,
+      found: found.slice(0, 3).map(product => product.sku || product.name),
+      used: searchRewriteMode() === 'on' && found.length > 0
+    });
   }
   const retrievalUncertainty = assessRetrievalUncertainty({
     userText,
