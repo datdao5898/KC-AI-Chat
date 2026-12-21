@@ -1,5 +1,6 @@
 const { isPhoneCorrection, isValidVnPhone, isValidTaxCode, digitsOf } = require('./customerInfo');
-const { getOrCreateCustomer, clearCustomerPhone, getOrCreateConversation, saveMessage, getRecentMessages, updateCustomerLearning, updateConversationSummary, flagHandoff, updateConversationContext, markConversationTest } = require('./db');
+const { getOrCreateCustomer, clearCustomerPhone, getOrCreateConversation, saveMessage, getRecentMessages, updateCustomerLearning, updateConversationSummary, flagHandoff, updateConversationContext, setConversationAutoReply, markConversationTest } = require('./db');
+const { isBotOptOutRequest, optOutAcknowledgement, OPT_OUT_REASON, HANDOFF_REASON } = require('./botOptOut');
 const { classifyIntent } = require('./intent');
 const { generateReply, summarizeConversation, summarizeConversationFast, detectMessageLanguage, extractContactInfo } = require('./ai');
 const { understandCustomerMessage, translateReply, runInLanguageScope, setCurrentMessageLanguage } = require('./messageLanguage');
@@ -490,6 +491,81 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     parsedMessage: parsedCustomerMessage
   });
   await updateConversationContext(conversation.id, conversationContext);
+
+  // The customer asked to stop the automatic replies ("bỏ cái trả lời tự động đi"): the AI is
+  // turned off for this conversation, staff are alerted, the customer gets one confirmation
+  // (none if staff are already chatting), and every later message goes to Lark (see below).
+  if (conversation.auto_reply !== 0 && isBotOptOutRequest(originalText)) {
+    // Earlier messages of the same burst, still waiting to be merged, get no AI reply either.
+    latestInboundByConversation.set(String(conversation.id), String(inbound.id));
+    await setConversationAutoReply(conversation.id, false, OPT_OUT_REASON);
+    const staffPauseMinutes = Number(process.env.STAFF_ACTIVE_PAUSE_MINUTES ?? 30);
+    const lastStaff = [...recentMessages].reverse().find(message => message.sender_type === 'staff');
+    const staffRecentlyActive = Boolean(lastStaff) && Date.now() - parseMessageTimestamp(lastStaff.created_at) < staffPauseMinutes * 60 * 1000;
+    if (!testMode) {
+      const alertId = await flagHandoff({
+        conversationId: conversation.id,
+        customerId: customer.id,
+        channel,
+        reason: HANDOFF_REASON,
+        message: storedText,
+        sourceGroup: source.sourceGroup,
+        sourceKey: source.sourceKey,
+        sourceName: source.sourceName
+      });
+      notifyStaff(alertId, { channel, externalUserId, intent, reason: HANDOFF_REASON, text: storedText, conversationId: conversation.id, sourceGroup: source.sourceGroup, sourceKey: source.sourceKey, sourceName: source.sourceName }).catch(e => console.error('notifyStaff error:', e.message));
+    }
+    const reply = staffRecentlyActive ? '' : optOutAcknowledgement(source.sourceName);
+    let deliveryStatus = !reply ? 'not_sent_staff_active' : (sendFn ? 'pending' : 'returned_via_http');
+    let deliveryError = '';
+    if (reply && sendFn) {
+      try {
+        const sendResult = await sendFn(externalUserId, reply, { channel, raw, source, conversation, customer });
+        deliveryStatus = sendResult?.dryRun ? 'dry_run' : 'sent';
+      } catch (e) {
+        deliveryStatus = 'failed';
+        deliveryError = e.message || String(e);
+        console.error('send opt-out confirmation error:', deliveryError);
+      }
+    }
+    if (reply) {
+      await saveMessage({
+        conversationId: conversation.id,
+        customerId: customer.id,
+        channel,
+        direction: 'out',
+        senderType: 'ai',
+        text: reply,
+        rawJson: { reply_to: inbound.id, botOptOut: true },
+        intent,
+        aiUsed: false,
+        deliveryStatus,
+        deliveryError,
+        sourceGroup: source.sourceGroup,
+        sourceKey: source.sourceKey,
+        sourceName: source.sourceName
+      });
+    }
+    logAiResponse({
+      channel,
+      externalUserId,
+      conversationId: conversation.id,
+      testMode,
+      inboundMessageId: inbound.id,
+      intent,
+      confidence,
+      customerText: processingText,
+      parsedCustomerMessage,
+      skipped: 'customer_opted_out',
+      reply,
+      handoffNeeded: true,
+      handoffReason: HANDOFF_REASON,
+      deliveryStatus,
+      deliveryError
+    });
+    return { ok: deliveryStatus !== 'failed', skipped: 'customer_opted_out', conversationId: conversation.id, customerId: customer.id, intent, confidence, reply, aiUsed: false, needsHuman: true, handoffReason: HANDOFF_REASON, deliveryStatus, deliveryError };
+  }
+
   const autoReply = testMode || (process.env.AUTO_REPLY !== 'false' && conversation.auto_reply !== 0);
   if (!autoReply) {
     logAiResponse({
@@ -507,7 +583,15 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
       skipped: 'auto_reply_off'
     });
     if (!testMode) {
-      announceNewMessage({ channel, externalUserId, customer, text: storedText, status: 'Hội thoại đã tắt AI tự trả lời, nhân viên cần trả lời', conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey });
+      const customerAsked = conversation.auto_reply_off_reason === OPT_OUT_REASON;
+      announceNewMessage({
+        channel, externalUserId, customer, text: storedText,
+        status: customerAsked
+          ? 'Khách đã yêu cầu tắt trả lời tự động, AI không trả lời, nhân viên cần trả lời (bật lại AI trong trang quản trị)'
+          : 'Hội thoại đã tắt AI tự trả lời, nhân viên cần trả lời',
+        everyMessage: customerAsked,
+        conversationId: conversation.id, sourceName: source.sourceName, sourceKey: source.sourceKey
+      });
     }
     return { ok: true, skipped: 'auto_reply_off', conversationId: conversation.id };
   }

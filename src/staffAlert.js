@@ -183,7 +183,8 @@ Gợi ý: kiểm tra dữ liệu sản phẩm/FAQ, trả lời khách thủ côn
 async function notifyNewMessage(payload) {
   if (process.env.LARK_ALERT_ENABLED === 'false') return { ok: true, skipped: 'lark_disabled' };
   if (process.env.NEW_MESSAGE_LARK_ALERT_ENABLED === 'false') return { ok: true, skipped: 'new_message_lark_disabled' };
-  if (!shouldAnnounceNewMessage(payload.conversationId)) return { ok: true, skipped: 'conversation_already_announced' };
+  // everyMessage: the customer asked for staff instead of the AI, so each message reaches Lark.
+  if (!payload.everyMessage && !shouldAnnounceNewMessage(payload.conversationId)) return { ok: true, skipped: 'conversation_already_announced' };
 
   const message = formatNewMessageAlert(payload);
   fs.mkdirSync(path.dirname(ALERT_LOG), { recursive: true });

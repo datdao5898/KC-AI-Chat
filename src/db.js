@@ -259,6 +259,7 @@ async function initDb() {
     ALTER TABLE conversations ADD COLUMN IF NOT EXISTS customer_rated_at TIMESTAMPTZ;
     ALTER TABLE conversations ADD COLUMN IF NOT EXISTS conversation_context TEXT DEFAULT '{}';
     ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_test INTEGER DEFAULT 0;
+    ALTER TABLE conversations ADD COLUMN IF NOT EXISTS auto_reply_off_reason TEXT DEFAULT '';
   `);
   await backfillConversationSources();
   await refreshConfiguredSourceNames();
@@ -895,6 +896,14 @@ async function setSetting(key, value) {
 
 // Admin test chats live in the normal tables but are flagged so they never reach
 // the conversation list, stats or staff alerts.
+// reason: why the AI was turned off ('customer_request' = the customer asked); cleared when it is turned back on.
+async function setConversationAutoReply(conversationId, on, reason = '') {
+  await db.query(
+    'UPDATE conversations SET auto_reply=$1, auto_reply_off_reason=$2, updated_at=CURRENT_TIMESTAMP WHERE id=$3',
+    [on ? 1 : 0, on ? '' : String(reason || ''), conversationId]
+  );
+}
+
 async function markConversationTest(conversationId) {
   await db.query('UPDATE conversations SET is_test=1 WHERE id=$1', [conversationId]);
 }
@@ -929,5 +938,5 @@ module.exports = {
   listConversations, getConversation, updateConversationSummary, updateCustomerLearning, flagHandoff, resolveHandoff,
   updateAlertDelivery, listStaffAlerts, softDeleteMessage, softDeleteConversation, hardDeleteConversation, getWebsiteConversationByVisitor,
   listWebsiteConversationMessages, rateWebsiteConversation, addStaffReply, getStats, addAiReplyReview, listAiReplyReviews,
-  getConversationContext, updateConversationContext, markConversationTest, deleteTestConversations, getSetting, setSetting, listCustomerMessagesSince
+  getConversationContext, updateConversationContext, setConversationAutoReply, markConversationTest, deleteTestConversations, getSetting, setSetting, listCustomerMessagesSince
 };

@@ -277,7 +277,7 @@ router.delete('/conversations/:id', async (req, res) => {
 router.patch('/conversations/:id', async (req, res) => {
   const { status, auto_reply, summary } = req.body;
   if (status !== undefined) await db.query('UPDATE conversations SET status=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [status, req.params.id]);
-  if (auto_reply !== undefined) await db.query('UPDATE conversations SET auto_reply=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [auto_reply ? 1 : 0, req.params.id]);
+  if (auto_reply !== undefined) await db.query("UPDATE conversations SET auto_reply=$1, auto_reply_off_reason='', updated_at=CURRENT_TIMESTAMP WHERE id=$2", [auto_reply ? 1 : 0, req.params.id]);
   if (summary !== undefined) await db.query('UPDATE conversations SET summary=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [summary, req.params.id]);
   res.json(await getConversation(req.params.id));
 });
@@ -286,7 +286,7 @@ router.post('/conversations/:id/toggle-auto-reply', async (req, res) => {
   const row = (await db.query('SELECT auto_reply FROM conversations WHERE id=$1', [req.params.id])).rows[0];
   if (!row) return res.status(404).json({ error: 'conversation_not_found' });
   const next = row.auto_reply ? 0 : 1;
-  await db.query('UPDATE conversations SET auto_reply=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [next, req.params.id]);
+  await db.query("UPDATE conversations SET auto_reply=$1, auto_reply_off_reason='', updated_at=CURRENT_TIMESTAMP WHERE id=$2", [next, req.params.id]);
   res.json(await getConversation(req.params.id));
 });
 
