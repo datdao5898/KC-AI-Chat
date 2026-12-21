@@ -44,6 +44,7 @@ const {
   inferRequestedCategory,
   findExplicitProduct
 } = require('./conversationContext');
+const { isThanksOnly, deviceOnlyName, isContextOnlyFollowUp, thanksReply, CONTEXT_ONLY_NOTE, deviceNote } = require('./shortFollowUp');
 const { structuredMessageSearchText, isMultiItemQuoteRequest } = require('./customerIntentParser');
 const { buildStaffStylePromptBlock } = require('./staffStyle');
 const { rewriteSearchQuery, logSearchRewrite, searchRewriteMode } = require('./searchRewrite');
@@ -364,6 +365,73 @@ ${languageRule}`;
     console.error('Clarification reply error:', e.message);
     return { ...base, reply: fallback, aiUsed: 0, aiError: true, aiErrorMessage: e.message, aiSource: fallbackSource };
   }
+}
+
+// Short follow-up that names no new product (see shortFollowUp.js): answered from the
+// conversation and, at most, the product being discussed; never a fresh product list.
+async function composeContextFollowUpReply({ channel, userText, history, customer, intent, sourceKey, customerBrand, messageLanguage, contactInstruction, products = [], note, conversationContext }) {
+  const { context: knowledge } = buildContext('', { sourceKey, topK: 0 });
+  const productBlock = products.length
+    ? products.map((product, index) => productLine(product, index + 1)).join('\n\n')
+    : '(khong co san pham dang ban)';
+  const historyText = (history || []).slice(-10).map(m => `[${m.sender_type === 'customer' ? 'Khách hàng' : customerBrand}]: ${m.text}`).join('\n');
+  const languageRule = messageLanguage === 'en'
+    ? 'Reply in English only.'
+    : messageLanguage === 'zh' ? 'Reply in Simplified Chinese only.' : 'Trả lời bằng tiếng Việt.';
+  const prompt = `Bạn là nhân viên tư vấn của ${customerBrand}. ${storeIntroPromptLine(sourceKey)} Trả lời ngắn gọn (1-3 câu), lịch sự, tự nhiên như người thật đang chat với khách.
+
+${buildContactPromptBlock(sourceKey)}
+
+Thông tin liên hệ của khách: ${contactInstruction}
+Thông tin khách đã học: ${customer?.profile_summary || ''}
+
+Lịch sử gần đây:
+${historyText}
+
+Sản phẩm đang bàn trong hội thoại:
+${productBlock}
+
+Dữ liệu tham khảo (FAQ, chính sách):
+${knowledge}
+
+Tin nhắn mới nhất của khách: ${userText}
+
+${note}
+
+Việc cần làm:
+- Trả lời đúng ý tin nhắn mới nhất theo lịch sử: khách xác nhận/đồng ý thì ghi nhận ngắn gọn và nói bước tiếp theo; khách gửi địa chỉ, mã đơn, số lượng thì ghi nhận; khách báo nhầm, lỗi hoặc phàn nàn thì xin lỗi ngắn, ghi nhận và nói nhân viên sẽ kiểm tra.
+- Nếu nhân viên đang xử lý (lịch sử có câu chuyển nhân viên, hẹn báo giá, hẹn kiểm tra), nói nhân viên sẽ phản hồi sớm, không tự trả lời thay phần nhân viên đã hẹn.
+- Giá, tồn kho, thông số chỉ lấy từ "Sản phẩm đang bàn"; không có thì không nêu.
+- Không tự tạo sản phẩm, giá, link hay chính sách ngoài dữ liệu ở trên. Không hỏi lại thông tin khách đã gửi trong lịch sử.
+- Xưng "em", gọi khách là "anh/chị", mở đầu bằng "Dạ". Không xưng là AI, bot hay trợ lý ảo.
+
+${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage })}
+${languageRule}`;
+
+  const base = { searchQuery: '', ragProducts: products.slice(0, 1), conversationContext };
+  const fallback = buildContextFollowUpFallback(history, customerBrand);
+  try {
+    const rawReply = await callOpenAI(
+      applyCustomerBranding(prompt, customerBrand, products),
+      Number(process.env.AI_TIMEOUT_MS || 45000)
+    );
+    const sanitized = sanitizeProviderReply(rawReply, '');
+    if (!sanitized || hasUnapprovedProductUrl(sanitized, products)) {
+      return { ...base, reply: fallback, aiUsed: 1, aiError: false, aiSource: 'rule_context_followup' };
+    }
+    return { ...base, reply: sanitized, aiUsed: 1, aiError: false, aiSource: 'provider_context_followup' };
+  } catch (e) {
+    console.error('Context follow-up reply error:', e.message);
+    return { ...base, reply: fallback, aiUsed: 0, aiError: true, aiErrorMessage: e.message, aiSource: 'rule_context_followup' };
+  }
+}
+
+function buildContextFollowUpFallback(history = [], customerBrand = 'KingCom') {
+  const lastOut = [...(history || [])].reverse().find(m => m.sender_type !== 'customer');
+  const brand = String(customerBrand || '').trim() || 'KingCom';
+  return lastOut && /nhân viên/i.test(String(lastOut.text || ''))
+    ? `Dạ vâng ạ, em đã ghi nhận. Nhân viên ${brand} sẽ phản hồi anh/chị sớm nhất ạ.`
+    : `Dạ vâng ạ, em đã ghi nhận. Anh/chị cần hỗ trợ thêm gì cứ nhắn ${brand} nhé.`;
 }
 
 // Product lists and "not in catalog" replies used to be fixed templates. The code still finds
@@ -3142,6 +3210,19 @@ async function generateReplyRaw({
 
   if (isStoreContactRequest(userText)) return storeInfoResult(sourceKey, messageLanguage, userText);
 
+  // "Em cảm ơn ạ": a short thanks, no search and no model (see shortFollowUp.js).
+  if (messageLanguage === 'vi' && isThanksOnly(userText)) {
+    return {
+      reply: thanksReply({ history, customerBrand }),
+      aiUsed: 0,
+      aiError: false,
+      aiSource: 'rule_thanks',
+      searchQuery: '',
+      ragProducts: [],
+      conversationContext: resolvedConversationContext
+    };
+  }
+
   if (messageLanguage === 'vi' && intent !== 'human' && !multiItemQuoteRequest) {
     const entry = await pickServiceFaq({ userText, sourceKey, history });
     if (entry) {
@@ -3433,6 +3514,41 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       ragProducts: [],
       conversationContext: resolvedConversationContext
     };
+  }
+
+  // A short message that names no product ("ok ạ", "nhầm đơn rồi ạ", an address, "cả 2") or only
+  // the customer's camera/phone ("Nikon Z6") is answered from the conversation: no new catalog
+  // search, only the product being discussed (see shortFollowUp.js).
+  const followUpDevice = deviceOnlyName(userText);
+  const contextOnlyFollowUp = messageLanguage === 'vi' && !policyQuestion && !productUrlQuestion && (Boolean(followUpDevice) || isContextOnlyFollowUp({
+    userText,
+    intent,
+    signals: resolvedConversationContext.customer_intent?.signals || {},
+    modelTokens: requestedModelTokens(userText),
+    asksForProducts: Boolean(guidanceQuestion || opinionQuestion || resolvedConversationContext.alternative_product_request
+      || resolvedConversationContext.new_category_request || isAlternativeProductRequest(userText)
+      || extractMaxPrice(userText) || isStartingPriceQuery(userText) || inferRequestedCategory(stripInternalAnalysis(userText)))
+  }));
+  if (contextOnlyFollowUp) {
+    const current = resolvedConversationContext.current_product_name
+      ? resolveOpinionProducts({
+          userText: '',
+          products: [],
+          conversationContext: {
+            current_product_name: resolvedConversationContext.current_product_name,
+            current_product_sku: resolvedConversationContext.current_product_sku,
+            current_product_url: resolvedConversationContext.current_product_url
+          },
+          sourceKey
+        }).slice(0, 1).map(product => applyAskedVariant(product, userText))
+      : [];
+    return composeContextFollowUpReply({
+      channel, userText, history, customer, intent, sourceKey, sourceName, sourceGroup, customerBrand, messageLanguage,
+      contactInstruction: existingContactInstruction,
+      products: current,
+      note: followUpDevice ? deviceNote(followUpDevice, resolvedConversationContext.current_product_name) : CONTEXT_ONLY_NOTE,
+      conversationContext: resolvedConversationContext
+    });
   }
 
   let searchQuery = buildSearchQuery(userText, history, customer, resolvedConversationContext);

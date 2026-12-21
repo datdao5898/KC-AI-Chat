@@ -2,6 +2,7 @@ const { searchProducts, normalize, queryWords } = require('./rag');
 const { readSourceConfig } = require('./sourceRegistry');
 const { parseCustomerMessage } = require('./customerIntentParser');
 const { inferCategory } = require('./taxonomy');
+const { deviceOnlyName } = require('./shortFollowUp');
 
 const CONTEXT_STOPWORDS = new Set([
   'anh', 'chi', 'ban', 'minh', 'toi', 'em', 'shop', 'can', 'muon',
@@ -279,6 +280,12 @@ function resolveConversationContext({
   const hasExplicitIdentity = /https?:\/\/\S+\/products?\//i.test(String(userText || ''))
     || identityWords(userText).some(word => /[a-z]+\d|\d+[a-z]+/i.test(word));
   if (newCategoryRequest && !hasExplicitIdentity) {
+    return base;
+  }
+
+  // "Nikon Z6" alone names the customer's camera (an answer, or "does it fit my camera?");
+  // it must not switch the conversation to a cage named for that camera.
+  if (deviceOnlyName(userText)) {
     return base;
   }
 
