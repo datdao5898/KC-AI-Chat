@@ -811,7 +811,8 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     conversationContext: effectiveConversationContext,
     customerBrand,
     expectedLanguage: detectMessageLanguage(processingText, history),
-    multiItemQuote: Boolean(effectiveConversationContext.customer_intent?.multi_item_quote)
+    multiItemQuote: Boolean(effectiveConversationContext.customer_intent?.multi_item_quote),
+    knowledge: replyResult.knowledge || null
   });
   if (!validation.ok) {
     handoff = {

@@ -112,6 +112,15 @@ const JUDGE_MAX_PRODUCTS = 12;
 const JUDGE_DESCRIPTION_CHARS = 800;
 const JUDGE_SPEC_DESCRIPTION_CHARS = 3500;
 
+const MATCH_NOTES = {
+  exact: 'the model the customer named',
+  discussed: 'the product this chat is about; the latest message names none',
+  variant: 'another version of the model asked for, may only be offered as such',
+  near: 'NOT the model asked for, may only be offered as another model',
+  category: 'fits the kind of goods asked for',
+  background: 'mentioned earlier; the latest message is not about products'
+};
+
 function summarizeProducts(ragProducts = [], specsQuestion = false) {
   const products = (ragProducts || []).slice(0, JUDGE_MAX_PRODUCTS);
   const descriptionChars = specsQuestion || products.length === 1 ? JUDGE_SPEC_DESCRIPTION_CHARS : JUDGE_DESCRIPTION_CHARS;
@@ -121,6 +130,19 @@ function summarizeProducts(ragProducts = [], specsQuestion = false) {
     const url = product.url || product.link || product.product_url || '';
     const sku = product.sku || '';
     const brand = product.brand || product.vendor || product.category || '';
+    // RAG_ENGINE=v2: the same text the reply was written from, instead of the cut description.
+    if (typeof product.evidence === 'string') {
+      return [
+        `${index + 1}. ${name}`,
+        sku ? `SKU: ${sku}` : '',
+        brand ? `Brand/category: ${brand}` : '',
+        price ? `Price: ${price}` : '',
+        `Stock status (synced from inventory, no quantities): ${stockStatusText(product)}`,
+        url ? `Link: ${url}` : '',
+        MATCH_NOTES[product.match_type] ? `Relation to the question: ${MATCH_NOTES[product.match_type]}${product.match_note ? ` (${product.match_note})` : ''}` : '',
+        product.evidence ? `Facts from the product page: ${compactText(product.evidence, 2600)}` : ''
+      ].filter(Boolean).join(' | ');
+    }
     const description = compactText(product.description || product.content || product.details || '', descriptionChars);
     // The spec table usually sits after the first 240 characters of the description, so a
     // reply listing it ("Tải trọng tối đa: 1,5kg") was judged as invented.

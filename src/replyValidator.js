@@ -136,6 +136,25 @@ function unsupportedAvailabilityClaim(reply = '', ragProducts = []) {
   return false;
 }
 
+// RAG_ENGINE=v2: the products carry every price and stock state the model was shown (all versions
+// of a page), and `trustedAmounts` the amounts in policies, FAQ and the chat itself.
+function knowledgePriceClaim(reply = '', ragProducts = [], trustedAmounts = []) {
+  const known = productEvidencePrices(ragProducts);
+  for (const product of ragProducts) (product.evidence_prices || []).forEach(value => known.add(value));
+  trustedAmounts.forEach(value => known.add(value));
+  return extractClaimedPrices(reply).some(claim => claim >= 1000 && !known.has(claim));
+}
+
+function knowledgeStockClaim(reply = '', ragProducts = []) {
+  // "Em kiểm tra còn hàng không rồi báo lại" states nothing.
+  const said = norm(reply)
+    .replace(/\b(?:kiem tra|check|xem|hoi|biet|xac nhan|bao lai)(?: \w+){0,8}? (?:con hang|co san|het hang|hang)\b/g, ' ')
+    .replace(/\b(?:con hang|co san|het hang) (?:khong|ko|hay|chua)\b/g, ' ');
+  const states = new Set(ragProducts.flatMap(product => product.evidence_stock || []));
+  if (/\b(?:con hang|co san|dang co hang|in stock)\b/.test(said) && !states.has('in_stock')) return true;
+  return /\b(?:het hang|out of stock)\b/.test(said) && !states.has('out_of_stock');
+}
+
 function buildSafeReply({ categories, maxPrice, customerBrand = 'KingCom', expectedLanguage = 'vi' }) {
   const categoryLabel = categories.map(item => item.label).join(', ') || 'sản phẩm anh/chị quan tâm';
   const priceText = maxPrice ? ` trong ngân sách dưới ${maxPrice.toLocaleString('vi-VN')}đ` : '';
@@ -234,7 +253,8 @@ function validateAiReply({
   conversationContext = {},
   customerBrand = 'KingCom',
   expectedLanguage = 'vi',
-  multiItemQuote = false
+  multiItemQuote = false,
+  knowledge = null
 } = {}) {
   const maxPrice = extractMaxPrice(userText) || extractMaxPrice((history || []).map(message => message.text).slice(-4).join(' '));
   const categories = inferRequestedCategories(userText, history);
@@ -248,6 +268,13 @@ function validateAiReply({
   }
   if (invalidProductUrl(reply, ragProducts, webSources, conversationContext)) {
     return validationFailure('Link sản phẩm trong câu trả lời không thuộc dữ liệu đã tìm được', safeOptions);
+  }
+  // The search itself decided which products the message is about and marked each one, so the
+  // guesses below (category words, budget in older messages) do not apply.
+  if (knowledge) {
+    if (knowledgePriceClaim(reply, ragProducts, knowledge.trustedAmounts)) return validationFailure('Giá trong câu trả lời không có trong dữ liệu đã tra', safeOptions);
+    if (knowledgeStockClaim(reply, ragProducts)) return validationFailure('Tình trạng hàng trong câu trả lời không có trong dữ liệu đã tra', safeOptions);
+    return { ok: true };
   }
   if (contextProductMismatch({ userText, reply, conversationContext })) {
     return validationFailure('Câu trả lời đổi sang sản phẩm khác với ngữ cảnh đang hỏi', safeOptions);
@@ -296,6 +323,7 @@ function validateAiReply({
 
 module.exports = {
   validateAiReply,
+  extractClaimedPrices,
   inferRequestedCategories,
   extractMaxPrice,
   hasPromptLeak,

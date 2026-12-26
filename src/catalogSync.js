@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { SOURCES_DIR, DATA_DIR, readSourceConfig } = require('./sourceRegistry');
+const { ragEngine } = require('./knowledge/mode');
 
 // Syncs a source's catalog (products.synced.csv, read before products.csv) from its
 // Haravan storefront JSON (public, no token):
@@ -241,6 +242,19 @@ function backupCatalog(sourceKey, file) {
   for (const old of backups.slice(0, Math.max(0, backups.length - BACKUP_KEEP))) fs.rmSync(path.join(dir, old));
 }
 
+// The full text of the product pages (knowledge.json) and the search index of the new catalog.
+// The catalog itself is already in place, so a failure here only leaves the older page texts.
+async function refreshKnowledge(sourceKey, products) {
+  if (ragEngine() === 'v1') return;
+  try {
+    const { pages, read } = await require('./knowledge/pageStore').writePageStore(sourceDir(sourceKey), products);
+    await require('./knowledge').warmKnowledge(sourceKey);
+    console.log(`[KNOWLEDGE] ${sourceKey}: ${pages} pages, ${read} read again`);
+  } catch (error) {
+    console.error(`[KNOWLEDGE] ${sourceKey} failed: ${error.message}`);
+  }
+}
+
 async function syncSourceCatalog(sourceKey, { force = false, rag = require('./rag') } = {}) {
   const config = syncConfig(sourceKey);
   if (!config.storeUrl) return { ok: false, sourceKey, error: 'catalog_sync_not_configured' };
@@ -272,6 +286,7 @@ async function syncSourceCatalog(sourceKey, { force = false, rag = require('./ra
     const tmp = `${file}.tmp`;
     fs.writeFileSync(tmp, toCsv(rows), 'utf8');
     fs.renameSync(tmp, file);
+    await refreshKnowledge(sourceKey, products);
 
     Object.assign(state, {
       lastRunAt: new Date().toISOString(),

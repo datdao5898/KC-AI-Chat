@@ -32,7 +32,7 @@ const { extractCustomerInfo, hasPhoneNumber, isPhoneCorrection } = require('./cu
 const { currentMessageLanguage } = require('./messageLanguage');
 const { buildStoreContactReply, buildContactPromptBlock, isStoreContactRequest, getVerifiedContact } = require('./storeContacts');
 const { buildPolicyAnswer, detectPolicyTopic, storeIntroLines, technicalSupportLines, policySectionText } = require('./policyAnswers');
-const { buildOrderSupportAnswer, orderSupportHandoff, stripInternalAnalysis } = require('./orderSupport');
+const { buildOrderSupportAnswer, detectOrderSupportTopic, orderSupportHandoff, stripInternalAnalysis } = require('./orderSupport');
 const { brandFaqText, logBrandFaqShadow, pickServiceFaq, faqText, aiRulesText } = require('./brandFaq');
 const {
   normalizeContext,
@@ -49,6 +49,9 @@ const { structuredMessageSearchText, isMultiItemQuoteRequest } = require('./cust
 const { buildStaffStylePromptBlock } = require('./staffStyle');
 const { rewriteSearchQuery, logSearchRewrite, searchRewriteMode } = require('./searchRewrite');
 const { runAgent, agentMode, agentEligible, logShadow } = require('./agent');
+const { asksForPerson, asksShopContact, asksWhatShopSells, logRagShadow, lookUp, ragEngine } = require('./knowledge');
+const { knowledgePrompt, promisesStaff } = require('./knowledge/prompt');
+const { extractClaimedPrices } = require('./replyValidator');
 
 async function callOpenAI(prompt, timeoutMs, modelOverride) {
   const model = modelOverride || process.env.OPENAI_MODEL || 'gpt-5.4-mini';
@@ -207,6 +210,12 @@ function buildPhoneCorrectionReply(lang = 'vi') {
   return 'Dạ em xin lỗi anh/chị vì đã nhận nhầm số. Em đã bỏ số đó khỏi thông tin liên hệ. Nếu anh/chị muốn nhân viên gọi lại, anh/chị cho em xin số điện thoại nhé ạ.';
 }
 
+// RAG_ENGINE=v2: what the shop's data says about this message, plus FAQ and policies.
+function knowledgeContext({ userText, history, conversationContext, sourceKey }) {
+  const found = lookUp({ text: userText, history, context: conversationContext, sourceKey });
+  return { context: `${found.evidence}\n\n${buildContext('', { sourceKey, topK: 0 }).context}`, products: found.products };
+}
+
 // The code decides what the customer sent and hands it to staff; the model writes the reply
 // from those facts, the FAQ and the catalog, so a question in the same message is answered too.
 // The fixed replies above are used only when the model cannot answer.
@@ -219,13 +228,15 @@ async function composeCustomerInfoReply({ situation, info, userText, history, la
     reason: isInvoice ? 'Khách gửi thông tin xuất hóa đơn, cần nhân viên xác nhận' : 'Khách báo số đã lưu không phải số điện thoại'
   };
   const searchQuery = isInvoice ? info.remainingText : '';
-  const { context, products } = buildContext(searchQuery, {
-    sourceKey,
-    topK: searchQuery ? 3 : 0,
-    includeDescriptions: true,
-    descriptionMaxChars: 800,
-    requireIdentityMatch: true
-  });
+  const { context, products } = ragEngine() === 'v2'
+    ? knowledgeContext({ userText, history, conversationContext, sourceKey })
+    : buildContext(searchQuery, {
+        sourceKey,
+        topK: searchQuery ? 3 : 0,
+        includeDescriptions: true,
+        descriptionMaxChars: 800,
+        requireIdentityMatch: true
+      });
   const facts = isInvoice
     ? [
         'Khách vừa gửi thông tin xuất hóa đơn. Hệ thống đã nhận dạng, lưu vào hồ sơ và chuyển nhân viên kiểm tra:',
@@ -3120,6 +3131,76 @@ function buildHumanRequestReply(userText, lang, channel, customerBrand = 'KingCo
     : 'Dạ em đã ghi nhận yêu cầu gặp nhân viên của anh/chị. Em sẽ chuyển thông tin cho nhân viên KingCom hỗ trợ. Nếu tiện, anh/chị để lại số điện thoại để KingCom liên hệ nhanh hơn ạ.';
 }
 
+// One search for the message; when the words find nothing, a small model rewrites them once.
+async function findKnowledge({ userText, history, conversationContext, sourceKey }) {
+  const search = text => lookUp({ text, history, context: conversationContext, sourceKey });
+  const found = search(userText);
+  if (found.kind !== 'products' || found.items.length || searchRewriteMode() === 'off') return found;
+  const rewritten = await rewriteSearchQuery({ userText: stripInternalAnalysis(userText), history });
+  if (!rewritten) return found;
+  const again = search(rewritten);
+  logSearchRewrite({ userText, rewritten, engine: 'v2', products: again.products.slice(0, 5).map(product => product.name) });
+  return searchRewriteMode() === 'on' && again.kind === 'products' && again.items.length ? again : found;
+}
+
+// What staff must hear about, whatever the reply says.
+function knowledgeHandoff(found, userText, reply) {
+  const { kind, reason, reading, products } = found;
+  const alert = text => ({ needed: true, replyComplete: true, reason: text });
+  if (reading.fault) return alert('Khách báo lỗi hoặc cần hỗ trợ kỹ thuật');
+  if (kind === 'products' && ['model_not_found', 'brand_not_sold', 'not_found'].includes(reason)) return alert('Khách hỏi mẫu không có trong danh mục');
+  const asked = products.filter(product => ['exact', 'discussed'].includes(product.match_type));
+  const quantity = asked.length ? requestedQuantity(userText, asked[0]) : 0;
+  if (quantity > 1) return alert(`Khách hỏi mua số lượng ${quantity}`);
+  if (kind === 'products' && asked.length > 1 && /\b(?:bao gia|quote|quotation|tong|tron bo)\b/.test(normalize(userText))) return alert('Khách cần báo giá nhiều sản phẩm');
+  if (kind === 'products' && asked.length && stockStatus(asked[0]).status === 'out_of_stock') return alert('Sản phẩm khách hỏi đang hết hàng');
+  return promisesStaff(reply) ? alert('Đã hẹn khách là nhân viên kiểm tra và phản hồi') : null;
+}
+
+async function composeKnowledgeReply({ knowledge, channel, userText, history, customer, intent, sourceKey, scopeBrand, customerBrand, messageLanguage, policy, contactInstruction, conversationContext }) {
+  const { products, evidence } = knowledge;
+  const policies = buildContext('', { sourceKey, topK: 0 }).context;
+  const brandKnowledge = brandFaqText({ userText, sourceKey, conversationContext });
+  const prompt = knowledgePrompt({
+    brand: customerBrand,
+    intro: storeIntroPromptLine(sourceKey),
+    contact: buildContactPromptBlock(sourceKey),
+    scopeBrand, channel, contactInstruction, evidence, userText,
+    customerSummary: customer?.profile_summary || '',
+    historyText: (history || []).slice(-10).map(m => `[${m.sender_type === 'customer' ? 'Khách' : m.sender_type === 'staff' ? 'Nhân viên' : customerBrand}]: ${m.text}`).join('\n'),
+    brandKnowledge,
+    policies,
+    nearestPolicy: policy && !policy.handoff?.needed ? policy.reply.replace(/^[^\n]*\n/, '') : '',
+    aiRules: aiRulesText(sourceKey),
+    staffStyle: buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage }),
+    language: messageLanguage
+  });
+  const base = {
+    aiError: false,
+    aiSource: 'provider_knowledge',
+    searchQuery: `${knowledge.kind}/${knowledge.reason}`,
+    ragProducts: products,
+    conversationContext,
+    // For the reply validator: amounts that may be quoted besides the products' own prices.
+    knowledge: { trustedAmounts: extractClaimedPrices([policies, brandKnowledge, userText, ...(history || []).slice(-10).map(m => m.text)].join('\n')) }
+  };
+  const waitForStaff = `Dạ em đã nhận được tin nhắn của anh/chị và nhờ nhân viên ${customerBrand} kiểm tra, nhân viên sẽ phản hồi anh/chị sớm ạ.`;
+  try {
+    const rawReply = await callOpenAI(applyCustomerBranding(prompt, customerBrand, products), Number(process.env.AI_TIMEOUT_MS || 45000));
+    const reply = sanitizeProviderReply(rawReply, '');
+    // A link that is not in the data was invented.
+    if (!reply || hasUnapprovedProductUrl(reply, products)) {
+      if (reply) console.warn('Knowledge reply rejected: unapproved product URL');
+      return { ...base, reply: waitForStaff, aiUsed: 1, aiSource: 'guardrail_fallback', handoff: { needed: true, replyComplete: true, reason: 'AI trả lời có link lạ hoặc trống, cần nhân viên trả lời' } };
+    }
+    const handoff = knowledgeHandoff(knowledge, userText, reply);
+    return { ...base, reply, aiUsed: 1, ...(handoff ? { handoff } : {}) };
+  } catch (e) {
+    console.error('Knowledge reply error:', e.message);
+    return { ...base, reply: waitForStaff, aiUsed: 0, aiError: true, aiErrorMessage: e.message, aiSource: 'fallback' };
+  }
+}
+
 async function generateReplyRaw({
   channel,
   userText,
@@ -3187,7 +3268,15 @@ async function generateReplyRaw({
       conversationContext: resolvedConversationContext
     });
   }
-  const contactInfoReply = buildContactInfoReply(userText, messageLanguage);
+  // RAG_ENGINE=v2: one search for the whole message (src/knowledge). Fixed replies stay only for
+  // requests they answer for certain; the model answers everything else from what was found.
+  const knowledge = ragEngine() === 'v2'
+    ? await findKnowledge({ userText, history, conversationContext: resolvedConversationContext, sourceKey })
+    : null;
+  const namesProduct = knowledge?.kind === 'products' && knowledge.items.length > 0;
+  const onlyContactInfo = !knowledge || (customerInfo.phone && knowledge.kind !== 'products' && !detectOrderSupportTopic(userText));
+
+  const contactInfoReply = onlyContactInfo ? buildContactInfoReply(userText, messageLanguage) : null;
   if (contactInfoReply) {
     return {
       reply: contactInfoReply,
@@ -3210,7 +3299,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (isStoreContactRequest(userText)) return storeInfoResult(sourceKey, messageLanguage, userText);
+  if (knowledge ? asksShopContact(userText) && !namesProduct : isStoreContactRequest(userText)) return storeInfoResult(sourceKey, messageLanguage, userText);
 
   // "Em cảm ơn ạ": a short thanks, no search and no model (see shortFollowUp.js).
   if (messageLanguage === 'vi' && isThanksOnly(userText)) {
@@ -3235,7 +3324,7 @@ async function generateReplyRaw({
     }
   }
 
-  const orderSupport = buildOrderSupportAnswer({ userText, sourceKey, lang: messageLanguage });
+  const orderSupport = knowledge ? null : buildOrderSupportAnswer({ userText, sourceKey, lang: messageLanguage });
   if (orderSupport) {
     return {
       reply: orderSupport.reply,
@@ -3248,7 +3337,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (intent === 'human') {
+  if (intent === 'human' && (!knowledge || asksForPerson(userText))) {
     return {
       reply: buildHumanRequestReply(userText, messageLanguage, channel, customerBrand, customerPhone),
       aiUsed: 0,
@@ -3258,7 +3347,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (intent === 'catalog_info' || isCatalogScopeQuestion(userText)) {
+  if (knowledge ? asksWhatShopSells(userText) && !namesProduct : intent === 'catalog_info' || isCatalogScopeQuestion(userText)) {
     return {
       reply: buildCatalogOverviewReply({ lang: messageLanguage, scopeBrand, products: scopedProducts, sourceKey, customerBrand }),
       aiUsed: 0,
@@ -3269,7 +3358,7 @@ async function generateReplyRaw({
   }
 
   const resolvedMultiItemQuote = multiItemQuoteRequest || Boolean(resolvedConversationContext.customer_intent?.multi_item_quote);
-  if (resolvedMultiItemQuote) {
+  if (resolvedMultiItemQuote && !knowledge) {
     const quote = buildMultiItemQuoteReply({
       userText,
       sourceKey,
@@ -3288,12 +3377,14 @@ async function generateReplyRaw({
     };
   }
 
+  // v2: most messages with "hóa đơn", "ship", "thanh toán" are about the customer's own order, so the
+  // model gets the matching policy next to the chat instead of only that policy.
   const policyRuleReply = buildPolicyRuleReply(userText, messageLanguage, sourceKey, customerBrand, intent);
-  if (policyRuleReply) {
+  if (policyRuleReply && (!knowledge || (!namesProduct && (policyRuleReply.handoff?.needed || policyRuleReply.topic === 'installment')))) {
     return composePolicyReply({ userText, history, lang: messageLanguage, sourceKey, customerBrand, policy: policyRuleReply });
   }
 
-  const technicalSupportReply = await buildTechnicalSupportReply({
+  const technicalSupportReply = knowledge ? null : await buildTechnicalSupportReply({
     userText,
     history,
     sourceKey,
@@ -3317,7 +3408,7 @@ async function generateReplyRaw({
     };
   }
 
-  const replacementPartReply = buildReplacementPartReply(
+  const replacementPartReply = knowledge ? null : buildReplacementPartReply(
     userText,
     sourceKey,
     messageLanguage,
@@ -3336,7 +3427,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (!policyQuestion && !guidanceQuestion && !specsQuestion) {
+  if (!knowledge && !policyQuestion && !guidanceQuestion && !specsQuestion) {
     const listLookup = buildProductListLookupReply(userText, sourceKey, messageLanguage, customerBrand);
     if (listLookup) {
       return {
@@ -3351,9 +3442,11 @@ async function generateReplyRaw({
     }
   }
 
-  if (intent === 'store_info') return storeInfoResult(sourceKey, messageLanguage);
+  if (intent === 'store_info' && !knowledge) return storeInfoResult(sourceKey, messageLanguage);
 
-  const localizedRuleReply = buildLocalizedRuleReply(intent, userText, messageLanguage, scopeBrand, customerBrand);
+  // v2: goods the shop does not sell are only refused when a search for goods found nothing.
+  const foundNothing = !knowledge || (knowledge.kind === 'products' && !knowledge.items.length);
+  const localizedRuleReply = knowledge && intent !== 'greeting' ? null : buildLocalizedRuleReply(intent, userText, messageLanguage, scopeBrand, customerBrand);
   if (localizedRuleReply) {
     return {
       reply: localizedRuleReply,
@@ -3364,7 +3457,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (intent === 'unsupported') {
+  if (intent === 'unsupported' && foundNothing) {
     const unsupportedLabel = productQueryLabel(userText) || 'sản phẩm đó';
     return {
       reply: buildUnsupportedReply({ label: unsupportedLabel, lang: messageLanguage, sourceKey, customerBrand }),
@@ -3375,7 +3468,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (isClearlyOutOfScopeProductRequest(userText, intent, sourceKey)) {
+  if (foundNothing && isClearlyOutOfScopeProductRequest(userText, intent, sourceKey)) {
     const unsupportedLabel = productQueryLabel(userText) || 'sản phẩm đó';
     return {
       reply: buildUnsupportedReply({ label: unsupportedLabel, lang: messageLanguage, sourceKey, customerBrand }),
@@ -3390,7 +3483,8 @@ async function generateReplyRaw({
 
   // A photo that names its model ("BOYA Link 3") already says which product is meant.
   if (
-    resolvedConversationContext.needs_clarification
+    !knowledge
+    && resolvedConversationContext.needs_clarification
     && !policyQuestion
     && !imageProductName(userText)
     && (guidanceQuestion || specsQuestion || isFollowUpLinkRequest(userText) || ['product_specs', 'price'].includes(intent))
@@ -3409,7 +3503,7 @@ async function generateReplyRaw({
       conversationContext: resolvedConversationContext
     });
   }
-  const directPriceReply = buildDirectPriceReply(userText, {
+  const directPriceReply = knowledge ? null : buildDirectPriceReply(userText, {
     sourceKey,
     conversationContext: resolvedConversationContext,
     requestedCategory: resolvedConversationContext.requested_category || inferRequestedCategory(userText)
@@ -3426,7 +3520,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (isCatalogRecommendationQuery(userText)) {
+  if (isCatalogRecommendationQuery(userText) && (!knowledge || (!namesProduct && !knowledge.group))) {
     const products = pickRandomProducts(loadProducts({ sourceKey }), 3);
     if (products.length) {
       return {
@@ -3440,7 +3534,7 @@ async function generateReplyRaw({
     }
   }
 
-  if (intent === 'human' && hasPhoneNumber(userText)) {
+  if (intent === 'human' && hasPhoneNumber(userText) && !knowledge) {
     return {
       reply: 'Dạ em đã nhận được số điện thoại của anh/chị. Em sẽ chuyển thông tin cho nhân viên KingCom liên hệ tư vấn sớm ạ.',
       aiUsed: 0,
@@ -3450,7 +3544,7 @@ async function generateReplyRaw({
     };
   }
 
-  if (intent === 'greeting' || intent === 'human') {
+  if (intent === 'greeting' || (intent === 'human' && !knowledge)) {
     const sourceContext = [
       sourceGroup ? `Nguồn: ${sourceGroup}` : '',
       sourceName ? `Tên nguồn: ${sourceName}` : '',
@@ -3506,7 +3600,8 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
     }
   }
 
-  if (isBroadConsultationRequest(userText, intent) && !guidanceQuestion && !policyQuestion) {
+  if (isBroadConsultationRequest(userText, intent) && !guidanceQuestion && !policyQuestion
+    && (!knowledge || (!knowledge.items.length && !knowledge.group && !/\b(?:nay|do|kia)\b/.test(normalize(userText))))) {
     return {
       reply: buildBroadConsultationReply(messageLanguage, customerBrand),
       aiUsed: 0,
@@ -3516,6 +3611,13 @@ ${buildStaffStylePromptBlock({ userText, intent, channel, lang: messageLanguage 
       ragProducts: [],
       conversationContext: resolvedConversationContext
     };
+  }
+
+  if (knowledge) {
+    return composeKnowledgeReply({
+      knowledge, channel, userText, history, customer, intent, sourceKey, scopeBrand, customerBrand, messageLanguage,
+      policy: policyRuleReply, contactInstruction: existingContactInstruction, conversationContext: resolvedConversationContext
+    });
   }
 
   // A short message that names no product ("ok ạ", "nhầm đơn rồi ạ", an address, "cả 2") or only
@@ -4198,6 +4300,7 @@ async function generateReply(payload) {
       .catch(e => logShadow({ userText: payload.userText, sourceKey: payload.sourceKey, oldSource: result.aiSource, oldReply: result.reply, agentError: e.message }));
   }
   logBrandFaqShadow({ userText: payload.userText, sourceKey: payload.sourceKey, result });
+  logRagShadow({ userText: payload.userText, history: payload.history, context: payload.conversationContext, sourceKey: payload.sourceKey, result });
   const customerBrand = resolveCustomerBrand(payload);
   const orderHandoff = result.handoff?.needed ? null : orderSupportHandoff(payload.userText);
   return {

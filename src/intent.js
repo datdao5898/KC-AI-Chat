@@ -1,5 +1,7 @@
 const { detectOrderSupportTopic } = require('./orderSupport');
 const { hasPhoneNumber } = require('./customerInfo');
+const { ragEngine } = require('./knowledge/mode');
+const { stripGreeting } = require('./knowledge/query');
 
 function normalize(text) {
   return String(text || '')
@@ -12,7 +14,9 @@ function normalize(text) {
     .trim();
 }
 
+// Whole words in v2: "biên bản bàn giao" is no "bán gì", "có dấu" no "ở đâu", "gốc" no "góc".
 function hasPhrase(msg, phrases) {
+  if (ragEngine() === 'v2') return phrases.some(p => ` ${msg} `.includes(` ${normalize(p)} `));
   return phrases.some(p => msg.includes(normalize(p)));
 }
 
@@ -29,7 +33,9 @@ function hasWord(msg, words) {
   return words.some(w => tokens.has(normalize(w)));
 }
 
-function classifyIntent(text) {
+function classifyIntent(input) {
+  // "Hi shop, con Viltrox 35mm f1.7 còn hàng k?" asks about a lens; it is no greeting.
+  const text = (ragEngine() === 'v2' && stripGreeting(input)) || input;
   const raw = String(text || '');
   if (detectOrderSupportTopic(raw)) return { intent: 'order', confidence: 0.9 };
   if (/[\u3400-\u9FFF\uF900-\uFAFF]/.test(raw)) {

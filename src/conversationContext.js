@@ -3,6 +3,7 @@ const { readSourceConfig } = require('./sourceRegistry');
 const { parseCustomerMessage } = require('./customerIntentParser');
 const { inferCategory } = require('./taxonomy');
 const { deviceOnlyName } = require('./shortFollowUp');
+const { findNamedProduct, ragEngine } = require('./knowledge');
 
 const CONTEXT_STOPWORDS = new Set([
   'anh', 'chi', 'ban', 'minh', 'toi', 'em', 'shop', 'can', 'muon',
@@ -134,7 +135,9 @@ function productSnapshot(product = {}, sourceKey = '') {
     current_product_url: url,
     current_product_sku: product.sku || '',
     current_source_key: sourceKey || '',
-    score: typeof product.score === 'number' ? product.score : 0
+    score: typeof product.score === 'number' ? product.score : 0,
+    // When it was last named: a product from days ago is only a guess (knowledge/conversation.js).
+    ...(ragEngine() === 'v2' ? { current_product_at: new Date().toISOString() } : {})
   };
 }
 
@@ -160,6 +163,8 @@ function scoreCandidateConfidence(products = [], queryText = '') {
 }
 
 function findExplicitProduct(text, sourceKey = '') {
+  // Only a product named by link, model or whole name; "cảm ơn" is no "cáp chuyển micro".
+  if (ragEngine() === 'v2') return findNamedProduct(text, { sourceKey });
   const words = identityWords(text);
   const hasProductUrl = /https?:\/\/\S+\/products?\//i.test(String(text || ''));
   if (!hasProductUrl && words.length < 2) {
@@ -401,9 +406,10 @@ function updateContextFromReply({
     const name = normalize(product.name || product.title || '');
     return name && replyText.includes(name);
   });
+  const sure = ragEngine() !== 'v2' || ['exact', 'discussed'].includes(products[0].match_type);
   const selected = mentioned.length === 1
     ? mentioned[0]
-    : (products.length === 1 ? products[0] : null);
+    : (products.length === 1 && sure ? products[0] : null);
   const productCategory = inferRequestedCategory(
     `${selected?.name || selected?.title || ''} ${selected?.tags || selected?.category || ''}`
   );

@@ -24,6 +24,7 @@ const { modelNote } = require('./modelMatch');
 const { CATEGORY_RULES } = require('./taxonomy');
 const { POLICY_TOPICS, policySectionText, storeIntroLines } = require('./policyAnswers');
 const { getVerifiedContact } = require('./storeContacts');
+const { productForAgent, ragEngine, searchForAgent } = require('./knowledge');
 
 const CATEGORY_IDS = CATEGORY_RULES.map(rule => rule.id);
 const POLICY_IDS = POLICY_TOPICS.map(topic => topic.id);
@@ -162,7 +163,50 @@ function stockOk(product, mode = 'any') {
   return true;
 }
 
+// The search's kinds of goods behind the categories the agent may ask for.
+const CATEGORY_TYPES = {
+  gimbal: ['gimbal'], tripod: ['tripod', 'selfie_stick'], headphones: ['headphone', 'intercom'], microphone: ['mic'], webcam: ['webcam'], light: ['light', 'flash'],
+  lens: ['lens', 'phone_lens'], filter: ['filter'], monitor: ['monitor', 'selfie_monitor'], bag: ['bag'], fog_machine: ['fog'], livestream: ['switcher', 'mixer', 'wireless_video']
+};
+const MATCH_LABELS = {
+  exact: 'đúng mẫu tìm', variant: 'bản khác của mẫu tìm, không phải đúng bản đó', near: 'KHÔNG phải mẫu tìm, chỉ gần giống', category: 'cùng loại hàng đang tìm'
+};
+
+// RAG_ENGINE=v2: the same search and page facts as the main reply flow (src/knowledge).
+function searchKnowledge(args = {}, sourceKey = '', customer = {}) {
+  const query = String(args.query || '').trim();
+  const { items, total } = searchForAgent({
+    query, sourceKey,
+    include: (args.include_brands || []).filter(Boolean),
+    exclude: (args.exclude_brands || []).filter(Boolean),
+    maxPrice: Number(args.max_price) || 0,
+    minPrice: Number(args.min_price) || 0,
+    types: CATEGORY_TYPES[args.category] || [],
+    stockOk: product => stockOk(product, args.in_stock),
+    limit: Math.max(1, Math.min(Number(args.limit) || 8, 10))
+  });
+  return {
+    total_found: total,
+    brands_in_results: [...new Set(items.map(item => item.doc.row.vendor || item.doc.row.brand).filter(Boolean))].slice(0, 15),
+    products: items.map(item => ({
+      match: item.note || MATCH_LABELS[item.kind] || MATCH_LABELS.near,
+      ...productSummary(customerVariant(item.doc.row, query, customer))
+    }))
+  };
+}
+
+function findKnowledge(args = {}, sourceKey = '', customer = {}) {
+  const found = productForAgent({ sku: args.sku, url: args.url, question: customer.customerText || '', sourceKey });
+  if (!found) return { found: false };
+  return {
+    found: true,
+    ...productSummary(customerVariant(found.row, String(args.url || ''), customer), { maxVariants: 20 }),
+    description: found.facts || 'Trang sản phẩm không có mô tả.'
+  };
+}
+
 function searchCatalog(args = {}, sourceKey = '', customer = {}) {
+  if (ragEngine() === 'v2') return searchKnowledge(args, sourceKey, customer);
   const query = String(args.query || '').trim();
   const category = CATEGORY_IDS.includes(args.category) ? args.category : '';
   const include = (args.include_brands || []).filter(Boolean);
@@ -199,6 +243,7 @@ function searchCatalog(args = {}, sourceKey = '', customer = {}) {
 }
 
 function findProduct(args = {}, sourceKey = '', customer = {}) {
+  if (ragEngine() === 'v2') return findKnowledge(args, sourceKey, customer);
   const sku = normalize(args.sku || '');
   // By page, not by exact link: links from chat carry ?variant= and tracking parameters.
   const slug = slugFromUrl(args.url);

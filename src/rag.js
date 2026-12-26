@@ -389,20 +389,18 @@ function inStockAlternatives(product = {}, max = 2) {
     .slice(0, max);
 }
 
-function loadProducts(options = {}) {
+// The file a source's products come from, and its rows.
+function sourceRows(options = {}) {
   const sourceKey = options.sourceKey || '';
   if (isScopedFacebookSource(sourceKey)) {
     let file = sourceCatalogFile(path.join(SOURCES_DIR, ...String(sourceKey).split('/')));
     // A page without its own catalog may reuse another source's (e.g. NewLite page -> website/newlite).
     const shared = String(readSourceConfig(sourceKey).sharesDataWith || '').trim();
     if (!fs.existsSync(file) && shared) file = sourceCatalogFile(path.join(SOURCES_DIR, ...shared.split('/')));
-    return fs.existsSync(file) ? dedupeProducts(fileRows(file)) : [];
+    return { file, rows: fs.existsSync(file) ? fileRows(file) : [] };
   }
 
-  const candidates = getSourceCandidates(sourceKey);
-  const products = [];
-
-  for (const candidate of candidates) {
+  for (const candidate of getSourceCandidates(sourceKey)) {
     const file = candidate === 'common'
       ? path.join(SOURCES_DIR, 'common', 'products.csv')
       : candidate
@@ -410,22 +408,31 @@ function loadProducts(options = {}) {
         : '';
     if (!file) continue;
     const rows = fileRows(file);
-    if (rows.length) {
-      products.push(...rows);
-      return dedupeProducts(products);
-    }
+    if (rows.length) return { file, rows };
   }
 
   // No source-specific or common catalog: use the default store's synced catalog
   // (live prices/stock) before the old hand-maintained data/products.csv.
-  const defaultRows = fileRows(sourceCatalogFile(path.join(SOURCES_DIR, ...DEFAULT_CATALOG_SOURCE.split('/'))));
-  if (defaultRows.length) return dedupeProducts(defaultRows);
+  const defaultFile = sourceCatalogFile(path.join(SOURCES_DIR, ...DEFAULT_CATALOG_SOURCE.split('/')));
+  const defaultRows = fileRows(defaultFile);
+  if (defaultRows.length) return { file: defaultFile, rows: defaultRows };
 
   const legacyFile = path.join(DATA_DIR, 'products.csv');
-  if (fs.existsSync(legacyFile)) {
-    products.push(...fileRows(legacyFile));
-  }
-  return dedupeProducts(products);
+  return { file: legacyFile, rows: fs.existsSync(legacyFile) ? fileRows(legacyFile) : [] };
+}
+
+function loadProducts(options = {}) {
+  return dedupeProducts(sourceRows(options).rows);
+}
+
+const UNIQUE_ROWS = new WeakMap();
+
+// loadProducts() as one array per version of the file, so an index built from it can be kept
+// (src/knowledge/catalog.js). Not to be changed or sorted by the caller.
+function catalogSource(options = {}) {
+  const { file, rows } = sourceRows(options);
+  if (!UNIQUE_ROWS.has(rows)) UNIQUE_ROWS.set(rows, dedupeProducts(rows));
+  return { file, rows: UNIQUE_ROWS.get(rows) };
 }
 
 function productsWithPrice(options = {}) {
@@ -918,6 +925,7 @@ module.exports = {
   modelCodes,
   isQuantityToken,
   loadProducts,
+  catalogSource,
   stockStatus,
   stockStatusText,
   sourceCatalogFile,

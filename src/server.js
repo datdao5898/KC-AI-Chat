@@ -10,7 +10,8 @@ const { facebookEnabled, backfillFacebookCustomerNames } = require('./channels/f
 const { startZaloTokenScheduler, startZaloNameBackfill } = require('./channels/zalo');
 const webhooks = require('./routes/webhooks');
 const admin = require('./routes/admin');
-const { startCatalogSyncScheduler } = require('./catalogSync');
+const { listSyncSources, startCatalogSyncScheduler } = require('./catalogSync');
+const { ragEngine, warmKnowledge } = require('./knowledge');
 const packageJson = require('../package.json');
 const {
   getAdminUsername,
@@ -205,6 +206,18 @@ app.use((err, req, res, next) => {
   return res.status(500).json({ error: 'internal_error' });
 });
 
+// The search index takes seconds to build; built here, the first customer does not wait for it.
+async function warmKnowledgeAtStart() {
+  if (ragEngine() === 'v1') return;
+  for (const sourceKey of listSyncSources()) {
+    try {
+      console.log(`[KNOWLEDGE] ${sourceKey}: index of ${await warmKnowledge(sourceKey)} products ready (${ragEngine()})`);
+    } catch (error) {
+      console.error(`[KNOWLEDGE] ${sourceKey} index failed: ${error.message}`);
+    }
+  }
+}
+
 async function startServer() {
   await initDb();
   httpServer = app.listen(PORT, '0.0.0.0', () => {
@@ -214,6 +227,7 @@ async function startServer() {
     console.log(`📌 Haravan webhook: /webhooks/haravan`);
     console.log(`📌 Website chat API: /webhooks/website-chat`);
     startCatalogSyncScheduler();
+    warmKnowledgeAtStart();
     startZaloTokenScheduler();
     startZaloNameBackfill();
     if (facebookEnabled()) setTimeout(() => {
