@@ -73,7 +73,10 @@ function linkedVariantFor(product = {}, text = '') {
 // text links no variant of it.
 function applyLinkedVariant(product = {}, text = '') {
   const variant = linkedVariantFor(product, text);
-  if (!variant) return product;
+  return variant ? productAsVariant(product, variant) : product;
+}
+
+function productAsVariant(product = {}, variant = {}) {
   const baseName = product.name || product.title || '';
   const title = String(variant.title || '').trim();
   const name = title && !baseName.toLowerCase().includes(title.toLowerCase())
@@ -246,6 +249,11 @@ function askedVariants(product = {}, text = '') {
     : null;
 }
 
+// True when the words (not a link) name one of this page's variants.
+function namesVariant(product = {}, text = '') {
+  return Boolean(askedVariants(product, text)?.named);
+}
+
 function applyAskedVariant(product = {}, text = '') {
   const linked = linkedVariantFor(product, text);
   if (linked) return applyLinkedVariant(product, text);
@@ -290,6 +298,9 @@ function applyAskedVariant(product = {}, text = '') {
 }
 
 module.exports = {
+  slugFromUrl,
+  productAsVariant,
+  namesVariant,
   isUnaskedAddon,
   variantPriceText,
   applyAskedVariant,

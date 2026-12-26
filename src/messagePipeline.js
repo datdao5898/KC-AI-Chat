@@ -3,7 +3,7 @@ const { getOrCreateCustomer, clearCustomerPhone, getOrCreateConversation, saveMe
 const { isBotOptOutRequest, optOutAcknowledgement, OPT_OUT_REASON, HANDOFF_REASON } = require('./botOptOut');
 const { classifyIntent } = require('./intent');
 const { generateReply, summarizeConversation, summarizeConversationFast, detectMessageLanguage, extractContactInfo } = require('./ai');
-const { understandCustomerMessage, translateReply, runInLanguageScope, setCurrentMessageLanguage } = require('./messageLanguage');
+const { isBareGreeting, understandCustomerMessage, translateReply, runInLanguageScope, setCurrentMessageLanguage } = require('./messageLanguage');
 const { notifyStaff, notifyNewMessage } = require('./staffAlert');
 const { logAiResponse } = require('./aiTrace');
 const {
@@ -128,6 +128,13 @@ function improveNoDataReply(reply, handoff, customerText = '') {
   return reply;
 }
 
+// Nothing to say about products: the model is unavailable, or every sentence was removed.
+function buildStaffOnlyReply(language = 'vi') {
+  if (language === 'en') return 'I have forwarded your message to KingCom staff. They will reply to you as soon as possible.';
+  if (language === 'zh') return '我已将您的消息转交给 KingCom 员工，工作人员会尽快回复您。';
+  return 'Dạ em đã chuyển tin nhắn của anh/chị cho nhân viên KingCom, nhân viên sẽ phản hồi anh/chị sớm nhất ạ.';
+}
+
 function buildJudgeRejectedReply(customerText = '') {
   const lang = detectMessageLanguage(customerText);
   if (lang === 'en') {
@@ -196,6 +203,18 @@ function asksForPhoneAgain(text) {
     || /(?:\u8bf7|\u8acb)(?:\u7559\u4e0b|\u63d0\u4f9b|\u53d1\u9001|\u767c\u9001)/u.test(raw);
 }
 
+// "mã đơn hoặc số điện thoại đặt hàng" -> "mã đơn": the sentence still asks for something the
+// shop does not have. Dropping it whole left empty or half replies (19-26/12: 2 empty, 6 cut).
+const PHONE_WORDS = '(?:số điện thoại|sđt|sdt|số đt)(?:\\s+(?:đặt hàng|mua hàng|nhận hàng|đặt đơn|liên hệ))?(?:\\s*\\([\\d\\s.]+\\))?';
+const PHONE_AFTER = new RegExp(`\\s*(?:,|\\/|hoặc|hay|và|cùng|kèm)\\s*(?:cả\\s+)?${PHONE_WORDS}`, 'giu');
+const PHONE_BEFORE = new RegExp(`${PHONE_WORDS}\\s*(?:,|\\/|hoặc|hay|và|cùng|kèm)\\s*(?=(?:mã|tên|model|link|địa chỉ|email|hình|ảnh)(?!\\p{L}))`, 'giu');
+
+function withoutPhoneAlternative(sentence = '') {
+  const source = String(sentence).normalize('NFC');
+  const kept = source.replace(PHONE_AFTER, '').replace(PHONE_BEFORE, '');
+  return kept !== source && !asksForPhoneAgain(kept) ? kept : '';
+}
+
 function avoidRepeatedContactRequest(reply, customer = {}, customerText = '') {
   if (!String(customer?.phone || '').trim()) return String(reply || '');
 
@@ -205,6 +224,8 @@ function avoidRepeatedContactRequest(reply, customer = {}, customerText = '') {
   let replaced = false;
   const cleaned = parts.map(part => {
     if (!asksForPhoneAgain(part)) return part;
+    const kept = shouldAnswerPhoneQuestion ? '' : withoutPhoneAlternative(part);
+    if (kept) return kept;
     if (replaced) return '';
     replaced = true;
     return shouldAnswerPhoneQuestion ? contactNumberAnswer(customer, language) : '';
@@ -762,7 +783,8 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     webSources = [],
     webSearchRequests = 0,
     conversationContext: replyConversationContext,
-    handoff: replyHandoff
+    handoff: replyHandoff,
+    safeFallback = false
   } = replyResult;
   const effectiveConversationContext = replyConversationContext && typeof replyConversationContext === 'object'
     ? replyConversationContext
@@ -851,6 +873,18 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
   }
   reply = applyCustomerBranding(reply, customerBrand, ragProducts);
   reply = avoidRepeatedContactRequest(reply, freshCustomer, vietnameseText || processingText);
+  // Model unavailable (24/12: OpenRouter 403 all morning): the fixed fallbacks guessed products
+  // and pasted the VAT policy. Only say staff will reply. `understood` null plus a judge error
+  // means two separate calls failed, which also covers unjudged catalog lookups.
+  const staffOnlyReply = () => applyCustomerBranding(
+    buildStaffOnlyReply(foreignCustomer ? 'vi' : detectMessageLanguage(vietnameseText || processingText, history)),
+    customerBrand
+  );
+  const providerDown = Boolean(aiError || (!understood && judge?.error)) && !safeFallback && !isBareGreeting(originalText);
+  if (providerDown) {
+    reply = staffOnlyReply();
+    if (!handoff.needed) handoff = { needed: true, reason: 'AI đang lỗi, khách chưa được trả lời nội dung' };
+  }
   // Last gate: hotline/address must match the source FAQ contact section, whichever step produced the reply.
   const contactGuard = enforceVerifiedContactInfo(reply, {
     sourceKey: source.sourceKey,
@@ -864,9 +898,14 @@ async function handleIncoming({ channel, externalUserId, text, externalMessageId
     reply = contactGuard.reply;
     if (contactGuard.needsHandoff) handoff = { needed: true, reason: contactGuard.reason };
   }
+  // Never send or record an empty reply.
+  if (!String(reply || '').trim()) {
+    reply = staffOnlyReply();
+    if (!handoff.needed) handoff = { needed: true, reason: 'AI không có câu trả lời cho khách' };
+  }
   const finalConversationContext = updateContextFromReply({
     context: effectiveConversationContext,
-    ragProducts,
+    ragProducts: providerDown ? [] : ragProducts,
     reply,
     sourceKey: source.sourceKey
   });

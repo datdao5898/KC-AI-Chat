@@ -288,6 +288,8 @@ ${languageRule}`;
     console.error('Customer info reply error:', e.message);
     return {
       reply: fallback,
+      // Only repeats what the customer sent, so it may be sent while the model is down.
+      safeFallback: true,
       aiUsed: 0,
       aiError: true,
       aiErrorMessage: e.message,

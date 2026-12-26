@@ -51,9 +51,11 @@ test('agent reply with a link not returned by tools is rejected', async () => {
   await assert.rejects(runAgent({ userText: 'tripod', sourceKey: 'website/kingcom' }), /link not returned by tools/);
 });
 
-test('phone numbers and order details stay on the deterministic flow', () => {
+test('phone numbers and emails stay on the deterministic flow, order messages reach the agent', () => {
   const { agentEligible } = require('../src/agent');
   assert.equal(agentEligible({ userText: '0903 898 478' }), false);
   assert.equal(agentEligible({ userText: 'mail mình abc@gmail.com' }), false);
   assert.equal(agentEligible({ userText: 'ngoài ulanzi còn hãng nào làm tripod' }), true);
+  assert.equal(agentEligible({ userText: 'dạ loại em mua hôm qua ạ' }), true);
+  assert.equal(agentEligible({ userText: 'kiểm tra giúp mình đơn hàng' }), true);
 });

@@ -11,7 +11,16 @@ const {
   matchesRequiredCategory,
   queryWords
 } = require('./rag');
-const { applyAskedVariant } = require('./productVariant');
+const {
+  applyAskedVariant,
+  applyLinkedVariant,
+  linkedVariantFor,
+  namesVariant,
+  productAsVariant,
+  slugFromUrl,
+  variantData
+} = require('./productVariant');
+const { modelNote } = require('./modelMatch');
 const { CATEGORY_RULES } = require('./taxonomy');
 const { POLICY_TOPICS, policySectionText, storeIntroLines } = require('./policyAnswers');
 const { getVerifiedContact } = require('./storeContacts');
@@ -44,7 +53,7 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'get_product',
-      description: 'Xem chi tiết một sản phẩm (mô tả, thông số, biến thể, tình trạng hàng theo chi nhánh) bằng SKU hoặc link lấy từ search_products.',
+      description: 'Xem chi tiết một sản phẩm (mô tả, thông số, biến thể, tình trạng hàng theo chi nhánh) bằng SKU hoặc link. Khách gửi link sản phẩm của shop thì gọi công cụ này với nguyên link khách gửi (giữ cả phần ?variant=).',
       parameters: {
         type: 'object',
         properties: {
@@ -97,9 +106,40 @@ function productUrl(product = {}) {
   return String(product.url || product.link || product.product_url || '').trim();
 }
 
-function productSummary(product = {}) {
+// The variant the customer means: the one their latest link selects, else the one the search
+// words or their message name, else the one a link earlier in the chat selected. Without this
+// a link to XM8 (33.300.000đ) was answered with the page's first price, XM2 (8.320.000đ).
+function customerVariant(product, words = '', { customerText = '', earlierTexts = [] } = {}) {
+  if (linkedVariantFor(product, customerText)) return applyLinkedVariant(product, customerText);
+  for (const text of [words, customerText]) {
+    if (text && namesVariant(product, text)) return applyAskedVariant(product, text);
+  }
+  const linked = [words, ...earlierTexts].find(text => linkedVariantFor(product, text));
+  return linked ? applyLinkedVariant(product, linked) : applyAskedVariant(product, words);
+}
+
+// Every variant with its own price and stock, so the model never has to guess which version a
+// price belongs to.
+function variantLines(product = {}, max = 12) {
+  const base = { ...product, name: product.base_product_name || product.name };
+  const variants = variantData(product);
+  if (variants.length < 2) return undefined;
+  const lines = variants.slice(0, max).map(variant => {
+    const price = parsePriceNumber(variant.price);
+    return `${variant.title}: ${price ? `${Number(price).toLocaleString('vi-VN')}đ` : 'chưa có giá'}, ${stockStatusText(productAsVariant(base, variant))}`;
+  });
+  if (variants.length > max) lines.push(`... và ${variants.length - max} phiên bản khác`);
+  return lines;
+}
+
+function productSummary(product = {}, { maxVariants = 8 } = {}) {
   const { status, hcm, hn } = stockStatus(product);
+  const versions = variantLines(product, maxVariants);
   return {
+    ...(versions ? {
+      price_and_stock_are_for: product.selected_variant || product.asked_variants || 'phiên bản mặc định, khách CHƯA chọn phiên bản',
+      all_versions: versions
+    } : {}),
     sku: product.sku || '',
     name: product.name || product.title || '',
     brand: product.vendor || product.brand || '',
@@ -122,7 +162,7 @@ function stockOk(product, mode = 'any') {
   return true;
 }
 
-function searchCatalog(args = {}, sourceKey = '') {
+function searchCatalog(args = {}, sourceKey = '', customer = {}) {
   const query = String(args.query || '').trim();
   const category = CATEGORY_IDS.includes(args.category) ? args.category : '';
   const include = (args.include_brands || []).filter(Boolean);
@@ -152,19 +192,22 @@ function searchCatalog(args = {}, sourceKey = '') {
   // In-stock first, keep search relevance otherwise.
   unique.sort((a, b) => (stockStatus(b).status === 'in_stock') - (stockStatus(a).status === 'in_stock'));
   const brands = [...new Set(unique.map(p => p.vendor || p.brand).filter(Boolean))].slice(0, 15);
-  return { total_found: unique.length, brands_in_results: brands, products: unique.slice(0, limit).map(product => productSummary(applyAskedVariant(product, query))) };
+  return { total_found: unique.length, brands_in_results: brands, products: unique.slice(0, limit).map(product => {
+    const names = [product.name || product.title || '', ...variantData(product).map(variant => variant.title)];
+    return { ...modelNote(query, names), ...productSummary(customerVariant(product, query, customer)) };
+  }) };
 }
 
-function findProduct(args = {}, sourceKey = '') {
+function findProduct(args = {}, sourceKey = '', customer = {}) {
   const sku = normalize(args.sku || '');
-  const url = String(args.url || '').trim().replace(/\/+$/, '');
+  // By page, not by exact link: links from chat carry ?variant= and tracking parameters.
+  const slug = slugFromUrl(args.url);
   const product = loadProducts({ sourceKey }).find(p => (sku && normalize(p.sku || '') === sku)
-    || (url && productUrl(p).replace(/\/+$/, '') === url));
+    || (slug && slugFromUrl(productUrl(p)) === slug));
   if (!product) return { found: false };
   return {
     found: true,
-    ...productSummary(applyAskedVariant(product)),
-    variants: String(product.variants || '').slice(0, 800),
+    ...productSummary(customerVariant(product, String(args.url || ''), customer), { maxVariants: 20 }),
     description: String(product.description || '').replace(/\s+/g, ' ').trim().slice(0, 1800)
   };
 }
@@ -179,15 +222,15 @@ function storeInfo(sourceKey = '') {
 }
 
 // Runs one tool call. `state` collects products shown to the model (allowed links) and handoff.
-function runTool(name, args = {}, { sourceKey = '', state }) {
+function runTool(name, args = {}, { sourceKey = '', state, customer = {} }) {
   switch (name) {
     case 'search_products': {
-      const result = searchCatalog(args, sourceKey);
+      const result = searchCatalog(args, sourceKey, customer);
       result.products.forEach(p => state.products.set(p.url || p.sku, p));
       return result;
     }
     case 'get_product': {
-      const result = findProduct(args, sourceKey);
+      const result = findProduct(args, sourceKey, customer);
       if (result.found) state.products.set(result.url || result.sku, result);
       return result;
     }

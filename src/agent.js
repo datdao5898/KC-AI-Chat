@@ -11,7 +11,8 @@ const { resolveCustomerBrand } = require('./sourceRegistry');
 const { storeIntroLines } = require('./policyAnswers');
 const { buildStaffStylePromptBlock } = require('./staffStyle');
 const { hasPhoneNumber } = require('./customerInfo');
-const { detectOrderSupportTopic } = require('./orderSupport');
+const { orderSupportHandoff } = require('./orderSupport');
+const { slugFromUrl } = require('./productVariant');
 
 const MAX_TOOL_ROUNDS = Number(process.env.AI_AGENT_MAX_TOOL_ROUNDS || 4);
 const SHADOW_LOG = path.join(__dirname, '..', 'data', 'agent_shadow.log');
@@ -25,18 +26,35 @@ function agentModel() {
   return process.env.AI_AGENT_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini';
 }
 
-// Flows that must stay deterministic: the customer sends a phone/contact or order/payment
-// details (saved and handed to staff by dedicated code).
+// Flows that must stay deterministic: the customer sends a phone, email or tax code (saved and
+// handed to staff by dedicated code). Messages about an existing order come here since
+// 26/12: the fixed sentences ignored the conversation (9 of 13 wrong in a week). Staff are
+// still alerted for every one of them (orderSupportHandoff).
 function agentEligible({ userText = '' } = {}) {
   const text = String(userText || '');
   if (!text.trim()) return false;
   if (hasPhoneNumber(text) || /[\w.+-]+@[\w-]+\.[\w.]+/.test(text)) return false;
   if (/\b(mst|mã số thuế|ma so thue)\b/i.test(text)) return false;
-  if (detectOrderSupportTopic(text)) return false;
   return true;
 }
 
-function buildSystemPrompt({ customerBrand, sourceKey, channel, customer = {}, userText = '', intent = '' }) {
+const customerTexts = (history = []) => (history || [])
+  .filter(message => message?.sender_type === 'customer')
+  .map(message => String(message.text || ''));
+
+// The order or waybill code the customer already typed in this chat, newest first.
+function knownOrderCode(texts = []) {
+  for (const text of texts) {
+    const match = String(text).match(/#\s?(\d{4,})/)
+      || String(text).match(/(?:mã đơn(?: hàng)?|mã vận đơn|ma don(?: hang)?|ma van don|mvd|đơn hàng số|don hang so)[^\d\n]{0,20}(\d{4,})/i);
+    if (match) return match[1];
+  }
+  return '';
+}
+
+function buildSystemPrompt({ customerBrand, sourceKey, channel, customer = {}, userText = '', intent = '', history = [] }) {
+  const orderHandoff = orderSupportHandoff(userText);
+  const orderCode = knownOrderCode([userText, ...customerTexts(history).reverse()]);
   const intro = storeIntroLines(sourceKey).join(' ');
   const knownPhone = String(customer?.phone || '').trim();
   return `Bạn là nhân viên tư vấn chat của ${customerBrand}. ${intro}
@@ -54,6 +72,20 @@ Cách làm việc:
 - Nếu khách hỏi bạn là người hay AI: không khẳng định mình là người thật; trả lời khéo là em là tư vấn viên online của shop và nhân viên sẽ vào hỗ trợ khi cần, rồi hỏi khách cần giúp gì. Không tự chuyển nhân viên chỉ vì câu hỏi này.
 - Sản phẩm không có trong danh mục (laptop, máy ảnh...): tìm thử trước; không có thì nói shop chưa kinh doanh và giới thiệu ngắn nhóm hàng shop có.
 ${knownPhone ? '- Shop đã có số điện thoại của khách, không xin lại số điện thoại.' : ''}
+
+Đúng mẫu, đúng phiên bản:
+- Giá và tình trạng hàng phải đúng phiên bản khách hỏi. Nếu kết quả có all_versions thì lấy giá theo dòng của phiên bản đó; price chỉ là giá của phiên bản ghi ở price_and_stock_are_for. Khách chưa chọn phiên bản thì nói rõ giá này là của phiên bản nào hoặc hỏi khách cần phiên bản nào.
+- Tên gần giống không phải là cùng mẫu: "Micro 2" khác "Micro 2 Plus", "17 Pro" khác "17 Pro Max", "EF-L" khác "EF-L Pro". Kết quả có not_the_model_asked nghĩa là KHÔNG phải mẫu khách hỏi: nói shop chưa thấy đúng mẫu đó, gọi handoff_to_staff; có thể giới thiệu mẫu gần nhất nhưng phải nói rõ là mẫu khác.
+- Khách nói "cái này", "con này", "mã này" mà không rõ là sản phẩm nào thì hỏi lại hoặc chuyển nhân viên, không tự gán cho sản phẩm nhắc trước đó.
+
+Tin về đơn hàng, thanh toán, hóa đơn, bảo hành:
+- Em không tra được đơn hàng, vận chuyển, tiền chuyển khoản, hóa đơn đã xuất. Nhắc lại đúng việc khách cần, gọi handoff_to_staff, nói nhân viên sẽ kiểm tra. Không nói đã nhận tiền, đã gửi hàng, đã xuất hóa đơn.
+- Khách hỏi hoặc đề xuất cách thanh toán, đặt cọc, hợp đồng thì đó là câu hỏi, không phải khách đã thanh toán.
+- Chỉ xin mã đơn khi thật cần và khách chưa gửi. Khách nói đã gửi mã đơn, mã vận đơn, ảnh, thông tin công ty thì coi như đã có, không xin lại.
+- Khách báo lỗi sản phẩm thì hỏi hoặc ghi nhận về lỗi đó, không nói về tình trạng đơn hàng. Khách báo pin phồng, mùi khét, bốc khói, cháy: khuyên ngừng dùng, ngừng sạc ngay và nói nhân viên sẽ liên hệ.
+- Khách gửi địa chỉ hoặc nói "địa chỉ của mình/em" mà không hỏi shop ở đâu là khách đang cho địa chỉ nhận hàng, không gửi địa chỉ shop.
+${orderCode ? `- Khách đã gửi mã ${orderCode} trong chat này, không xin lại mã đơn.` : ''}
+${orderHandoff ? '- Hệ thống đã báo nhân viên về tin nhắn này, được nói "em đã báo nhân viên".' : ''}
 
 Cách viết:
 - Như nhân viên chat Zalo: ngắn gọn, thường 1-4 câu, đúng trọng tâm, không lặp ý, không nhắc lại câu hỏi.
@@ -76,6 +108,9 @@ function replyUrls(text = '') {
 }
 
 function normalizeUrl(url = '') {
+  // The same product page with ?variant= or tracking parameters is the same link.
+  const slug = slugFromUrl(String(url || '').replace(/[.,;:!?]+$/, ''));
+  if (slug) return `${new URL(url).host.toLowerCase()}/${slug}`;
   return String(url || '').trim().replace(/[.,;:!?]+$/, '').replace(/\/+$/, '').toLowerCase();
 }
 
@@ -85,8 +120,12 @@ async function runAgent(payload = {}) {
   const model = agentModel();
   const state = { products: new Map(), policies: new Set(), handoff: null, usedStoreInfo: false };
   const evidence = [];
+  const orderHandoff = orderSupportHandoff(userText);
+  if (orderHandoff) evidence.push('system => staff WAS notified about this message; saying "em đã báo nhân viên" is true');
+  // What the customer wrote decides which variant a page stands for (see customerVariant).
+  const customerWords = { customerText: String(userText), earlierTexts: customerTexts(history).reverse() };
   const messages = [
-    { role: 'system', content: buildSystemPrompt({ customerBrand, sourceKey, channel, customer, userText, intent }) },
+    { role: 'system', content: buildSystemPrompt({ customerBrand, sourceKey, channel, customer, userText, intent, history }) },
     ...historyMessages(history),
     { role: 'user', content: String(userText).slice(0, 3000) }
   ];
@@ -118,7 +157,7 @@ async function runAgent(payload = {}) {
       const name = call.function?.name || '';
       let result;
       try {
-        result = runTool(name, args, { sourceKey, state });
+        result = runTool(name, args, { sourceKey, state, customer: customerWords });
       } catch (error) {
         result = { error: error.message };
       }
@@ -149,7 +188,8 @@ async function runAgent(payload = {}) {
     searchQuery: trace.tools.filter(t => t.name === 'search_products').map(t => t.args.query || t.args.category || '').join(' | '),
     ragProducts: mentioned,
     webSources: [],
-    handoff: state.handoff || undefined,
+    // A safety report (KHẨN) keeps its own reason, whatever the model wrote.
+    handoff: (/^KHẨN/.test(orderHandoff?.reason || '') ? orderHandoff : state.handoff || orderHandoff) || undefined,
     conversationContext: payload.conversationContext || {},
     agentEvidence: evidence.join('\n'),
     agentTrace: trace
@@ -164,4 +204,4 @@ function logShadow(entry) {
   }
 }
 
-module.exports = { runAgent, agentMode, agentModel, agentEligible, logShadow, buildSystemPrompt };
+module.exports = { runAgent, agentMode, agentModel, agentEligible, logShadow, buildSystemPrompt, knownOrderCode };

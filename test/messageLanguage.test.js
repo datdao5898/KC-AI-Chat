@@ -47,10 +47,10 @@ test('the model sees the message and earlier customer messages, not image analys
 });
 
 test('a model failure or unusable answer returns null so the fallback is used', () => quietly(async () => {
-  assert.equal(await understandCustomerMessage({ text: 'hello' }, async () => {
+  assert.equal(await understandCustomerMessage({ text: 'hello, is it in stock?' }, async () => {
     throw new Error('timeout');
   }), null);
-  assert.equal(await understandCustomerMessage({ text: 'hello' }, async () => 'not sure'), null);
+  assert.equal(await understandCustomerMessage({ text: 'hello, is it in stock?' }, async () => 'not sure'), null);
 }));
 
 test('a translation must keep links, phones, prices and times', () => {
