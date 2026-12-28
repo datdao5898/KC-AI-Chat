@@ -361,6 +361,8 @@ function brokenCodes(text, tokens, units, index) {
 }
 
 const ADDRESS = /\b(?:cong ty|cty|ma so thue|mst|dia chi|tang \d+|phuong \w+|quan \d+|toa nha|can ho|chung cu|nguoi nhan|sdt|so dien thoai|thu duc|khu pho|khu cong nghiep|don hang \d+|ho chi minh|go vap|binh thanh|tan binh|tan phu|phu nhuan|binh tan|cau giay|dong da|ha dong|thanh xuan|hoang mai|long bien|ba dinh|hoan kiem|hai ba trung|tu liem|binh chanh|nha be|cu chi|hoc mon|di an|bien hoa|thuan an)\b/;
+const AREA = /\b(?:quan \d+|thu duc|ho chi minh|go vap|binh thanh|tan binh|tan phu|phu nhuan|binh tan|cau giay|dong da|ha dong|thanh xuan|hoang mai|long bien|ba dinh|hoan kiem|hai ba trung|tu liem|binh chanh|nha be|cu chi|hoc mon|di an|bien hoa|thuan an)\b/g;
+const LIVES_IN = new RegExp(`(?:\\b(?:(?:e|em|a|anh|c|chi|minh|m|toi|t|nha) )?(?:o|tai) )?${AREA.source}(?: (?:sg|sai gon|hcm|tphcm|hn|ha noi)\\b)?`, 'g');
 // "313/10 Phan Huy Ích": a house number and a street.
 const HOUSE_NUMBER = /(?:^|[\s,:])[a-z]?(?:\d{2,4}\/\d{1,4}|\d{1,2}\/\d{2,4})[a-z]?(?:\/\d+)?\s+\p{Lu}?\p{L}+\s+\p{L}+/iu;
 const PHONE_NUMBER = /(?:^|[^\d])(?:\+?84|0)(?:[\s.-]?\d){8,10}(?!\d)/;
@@ -530,7 +532,10 @@ function readMessage(text = '', index) {
   }
   const plain = fold(rest).replace(/[^a-z0-9]+/g, ' ');
   // "Tháp B1, tầng M2": in an address or invoice only a full model name counts.
-  const isAddress = ADDRESS.test(plain) || HOUSE_NUMBER.test(measured) || (PHONE_NUMBER.test(raw) && /\b(?:q|p) ?\d{1,2}\b/.test(plain));
+  // "Loại đèn to bằng bàn tay ấy, e ở quận 5": a district alone, next to goods, is where the customer lives.
+  const onlyArea = !ADDRESS.test(plain.replace(AREA, ' ')) && !PHONE_NUMBER.test(raw)
+    && PHRASES.some(({ words: phrase }) => tokens.some((token, i) => phraseAt(tokens, i, phrase, isAccented)));
+  const isAddress = (ADDRESS.test(plain) && !onlyArea) || HOUSE_NUMBER.test(measured) || (PHONE_NUMBER.test(raw) && /\b(?:q|p) ?\d{1,2}\b/.test(plain));
   if (isAddress) {
     units = units.filter(unit => (unit.code && unit.key.length >= 4) || index.keyIndex.get(unit.key)?.some(item => sold.some(brand => item.doc.brands.has(brand.key))));
     unknown.length = 0;
@@ -622,7 +627,13 @@ function readMessage(text = '', index) {
   // about something, not a request for lamps.
   const typeWords = new Set(types.flatMap(item => item.phrase.split(' ').map((word, n) => item.at + n)));
   const refusesAll = types.length > 0 && types.every(item => item.refused);
-  const chatter = tokens.filter((token, i) => !STOP.has(token.w) && !token.brand && !token.device && !token.mount && !typeWords.has(i)).length;
+  const lives = new Set();
+  if (onlyArea) {
+    const line = tokens.map(token => token.w).join(' ');
+    const wordAt = offset => line.slice(0, offset).split(' ').length - 1;
+    for (const match of line.matchAll(LIVES_IN)) for (let i = wordAt(match.index); i <= wordAt(match.index + match[0].length); i++) lives.add(i);
+  }
+  const chatter = tokens.filter((token, i) => !lives.has(i) && !STOP.has(token.w) && !token.brand && !token.device && !token.mount && !typeWords.has(i)).length;
 
   const title = isAddress ? null : findTitle(tokens, index);
   let searchable = false;

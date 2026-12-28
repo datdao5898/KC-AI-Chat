@@ -58,3 +58,19 @@ test('the decimal of an aperture is no quantity', () => {
   assert.equal(requestedQuantity('lấy anh 2c nhé'), 2);
   assert.equal(requestedQuantity('Viltrox 35mm f1.7 cần 3 cái'), 3);
 });
+
+test('a district next to the goods asked for does not turn the message into an address', () => {
+  const { understand } = require('../src/knowledge/query');
+  const lamps = catalogIndex([
+    row('L1', 'Đèn LED Ulanzi VL120 RGB 2500K-9000K', 'Ulanzi', 'Đèn', 'den-led-ulanzi-vl120-rgb'),
+    row('L2', 'Đèn Ulanzi VL49 Mini LED Video Light', 'Ulanzi', 'Đèn', 'den-ulanzi-vl49')
+  ]);
+  const asked = understand('To bằng bàn tay, loại đèn chỉnh nhiệt độ màu trắng vàng ấy ạ\nE ở quận 5 sg', lamps);
+  assert.equal(asked.isAddress, false);
+  assert.equal(asked.hasProduct, true);
+  for (const text of ['353 An Dương Vương, phường Chợ Quán, quận 5', 'giao về quận 5 giúp e', 'Công ty Đèn Việt, quận 5']) {
+    const reading = understand(text, lamps);
+    assert.equal(reading.isAddress, true, text);
+    assert.equal(reading.hasProduct, false, text);
+  }
+});
