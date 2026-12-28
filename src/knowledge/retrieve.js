@@ -485,6 +485,14 @@ function retrieve(input, rows, options = {}) {
       items = [...close, ...items];
     }
   }
+  // "Master Grip cho iPhone 17 Pro Max": the shop's grip for that phone goes by another name.
+  if (items[0]?.kind === 'variant' && items[0].fit === 'no' && query.devices.length && items[0].doc.main) {
+    const type = items[0].doc.main;
+    const fitting = rankAsk({ ...query, units: [], unknown: [], versions: [] }, index, {}, { ...options, types: [type] })
+      .filter(item => item.kind === 'category' && item.fit === 'yes' && item.doc.main === type).slice(0, 3)
+      .map(item => ({ ...item, kind: 'variant', note: `đúng ${LABELS[type] || 'loại hàng'} cho ${query.devices.map(deviceName).join(', ')}, nhưng tên sản phẩm không ghi đúng tên khách nêu` }));
+    items = [...fitting, ...items];
+  }
   items = dedupe(family(items), limit);
   const reason = items.some(item => item.kind === 'exact') ? 'exact'
     : items[0]?.kind === 'variant' ? 'other_version'

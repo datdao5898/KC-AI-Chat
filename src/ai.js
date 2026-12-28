@@ -1220,7 +1220,8 @@ function branchStockSentence(product = {}) {
 // "miro 60c", "alien 150c": a code in the product's own name is its model, not a quantity.
 function requestedQuantity(userText = '', product = {}) {
   const name = normalize(`${product.name || product.title || ''} ${product.all_variants || product.variants || ''}`);
-  const matches = normalize(stripInternalAnalysis(String(userText || '')))
+  // "f1.7 còn hàng": the 7 of a decimal is no quantity (normalize() turns the dot into a space).
+  const matches = normalize(stripInternalAnalysis(String(userText || '')).replace(/\d+[.,]\d+/g, ' _ '))
     .matchAll(/(?:^|[^a-z0-9])(\d{1,3})\s*(c|cai|chiec|sp|bo|cap|pcs|con|cay)(?![a-z0-9])/g);
   for (const match of matches) {
     if (match[2] === 'c' && new RegExp(`(^|[^a-z0-9])${match[1]}c(?![a-z0-9])`).test(name)) continue;
@@ -2347,6 +2348,14 @@ function isStoreHoursQuestion(normalizedText) {
 // A question that matches an approved service entry (service_faq.md) gets that answer instead
 // of the general policy section or the canned after-sale line. The policy section is sent
 // along so conditions and numbers stay those of policies.md.
+// A standard answer still needs staff when it promises them, or when the customer is chasing an invoice.
+function faqFollowUp(userText, reply) {
+  const plain = normalize(userText);
+  const chasing = /\b(?:hoa don|vat)\b/.test(plain) && /\bchua (?:nhan|gui|xuat|thay|co|duoc)\b/.test(plain);
+  if (chasing) return { needed: true, replyComplete: true, reason: 'Khách chưa nhận được hóa đơn' };
+  return promisesStaff(reply) ? { needed: true, replyComplete: true, reason: 'Đã hẹn khách là nhân viên kiểm tra và phản hồi' } : null;
+}
+
 async function composeServiceFaqReply({ userText, history, sourceKey, customerBrand, entry }) {
   const topic = detectPolicyTopic(userText);
   const section = topic ? policySectionText(sourceKey, topic.id) : '';
@@ -2370,7 +2379,7 @@ async function composeServiceFaqReply({ userText, history, sourceKey, customerBr
     ...result,
     reply: result.aiUsed ? result.reply : `Dạ, ${entry.answer.replace(/^Dạ,?\s*/, '')}`,
     aiSource: result.aiUsed ? 'provider_service_faq' : 'rule_service_faq',
-    handoff
+    handoff: handoff.needed || ragEngine() !== 'v2' ? handoff : faqFollowUp(userText, result.reply) || handoff
   };
 }
 
@@ -4344,6 +4353,7 @@ function summarizeConversationFast({ messages, customer }) {
 
 module.exports = {
   generateReply,
+  requestedQuantity,
   summarizeConversation,
   summarizeConversationFast,
   detectMessageLanguage,

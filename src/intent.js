@@ -141,7 +141,9 @@ function classifyIntent(input) {
     'sản phẩm đang bán', 'san pham dang ban',
     'danh mục sản phẩm', 'danh muc san pham', 'catalog'
   ])) return { intent: 'catalog_info', confidence: 0.9 };
-  if (hasWord(msg, ['hello','hi','alo']) || hasPhrase(msg, ['xin chao','chao ban','chao shop','em chao'])) return { intent: 'greeting', confidence: 0.9 };
+  // "<product link> | Chào shop, có hàng chưa" is about the product.
+  const sendsLink = ragEngine() === 'v2' && /https?:\/\//i.test(raw);
+  if (!sendsLink && (hasWord(msg, ['hello','hi','alo']) || hasPhrase(msg, ['xin chao','chao ban','chao shop','em chao']))) return { intent: 'greeting', confidence: 0.9 };
 
   const mentionsComputer = hasWord(msg, ['laptop','thinkpad','macbook','máy tính','may tinh', 'pc', 'windows', 'mac']);
   const asksCompatibility = hasPhrase(msg, [

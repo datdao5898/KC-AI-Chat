@@ -23,8 +23,13 @@ function photographedProduct(text = '') {
   return brand && !fold(model).includes(fold(brand)) ? `${brand} ${model}` : model;
 }
 
+// The chat widget's button sends "Tôi cần tư vấn" along with what the customer types.
+const BUTTON_TEXT = /(^|\s)Tôi cần tư vấn(?=\s|$)/gu;
+
 function questionOf(text = '') {
-  return [photographedProduct(text), stripInternalAnalysis(text)].filter(Boolean).join(' ').trim();
+  const typed = stripInternalAnalysis(text);
+  const own = typed.replace(BUTTON_TEXT, ' ').trim();
+  return [photographedProduct(text), own || typed].filter(Boolean).join(' ').trim();
 }
 
 const isCustomer = message => message?.sender_type === 'customer' || message?.role === 'customer';

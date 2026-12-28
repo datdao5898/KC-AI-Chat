@@ -326,8 +326,12 @@ function findTitle(tokens, index) {
     }
     runs = next;
   }
-  if (best.size < 4 || best.ids.length > 2) return null;
+  if (best.size < 4) return null;
   const from = best.to - best.size;
+  // Every word of a product's name, in order ("Slider Zeapon Micro 2 Plus"), however plain the words.
+  const whole = best.ids.filter(id => index.docs[id].words.length === best.size);
+  if (whole.length === 1) return { docs: [index.docs[whole[0]]], from, to: best.to };
+  if (best.ids.length > 2) return null;
   const own = tokens.slice(from, best.to).filter(token => token.brand || (token.a === token.w && (/\d/.test(token.w) || isSpecificWord(token.w)) && !GENERIC.has(token.w))).length;
   if (own < 2 || (best.size < 6 && own < 3)) return null;
   // The name goes on with other words than the message: "Meet 2 Webcam 4K" is not "Meet 2 SE Webcam 4K".
@@ -422,6 +426,16 @@ function asksForIt(tokens, at, plain) {
 
 // The whole reading of one message. `index` is the catalog the answer will come from.
 function understand(text = '', index) {
+  const reading = readMessage(text, index);
+  if (reading.hasProduct || !reading.urls.length || reading.slugs.some(slug => index.slugs.has(slug))) return reading;
+  // "<link> | shop có sản phẩm này cho máy Sony chưa": the page was renamed, its link still tells.
+  const named = reading.urls.map(linkWords).find(Boolean);
+  if (!named) return reading;
+  const again = readMessage(`${named} ${String(text).replace(URL_PATTERN, ' ')}`, index);
+  return again.units.length || again.title ? { ...again, raw: reading.raw, urls: reading.urls, slugs: reading.slugs } : reading;
+}
+
+function readMessage(text = '', index) {
   const raw = String(text || '').normalize('NFC').replace(/[\u200b-\u200d\ufeff]/g, '');
   const urls = raw.match(URL_PATTERN) || [];
   const slugs = [...new Set(urls.map(slugOf).filter(Boolean))];

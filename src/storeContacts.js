@@ -175,7 +175,14 @@ function enforceVerifiedContactInfo(reply = '', context = {}) {
     .filter(sentence => sentence && !sentenceHasViolation(sentence, context));
   const remaining = kept.join(' ').trim();
   const contactText = buildStoreContactReply({ sourceKey: context.sourceKey, lang });
-  const fixed = remaining.length >= 20 ? `${remaining}\n\n${contactText}` : contactText;
+  // A number that is not offered as the shop's is the customer's own, quoted from an older message:
+  // without that sentence the reply stands, and there is no reason to list the shop's addresses.
+  const { ragEngine } = require('./knowledge/mode');
+  const dropped = normalizeText(String(reply || '').split(/(?<=[.!?。])\s+|\n+/).filter(sentence => sentenceHasViolation(sentence, context)).join(' '));
+  const wantsContact = badAddress || isStoreContactRequest(context.userText)
+    || /\b(?:hotline|tong dai|zalo|goi (?:so|cho|den|toi|shop|ngay|truc tiep)|(?:anh|chi) (?:goi|lien he)|lien he (?:shop|cua hang|ben em|so|qua)|call|contact)\b/.test(dropped);
+  const fixed = remaining.length < 20 ? contactText
+    : ragEngine() === 'v2' && !wantsContact ? remaining : `${remaining}\n\n${contactText}`;
   const reason = [
     badPhones.length ? `số điện thoại không có trong FAQ: ${badPhones.join(', ')}` : '',
     badAddress ? 'địa chỉ cửa hàng không khớp FAQ' : ''

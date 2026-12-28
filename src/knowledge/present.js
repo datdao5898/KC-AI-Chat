@@ -110,7 +110,7 @@ function guidance(found) {
     case 'discussed':
       return 'Tin nhắn mới không nêu tên sản phẩm. Bên dưới là sản phẩm đang được nói tới trong cuộc chat: đọc lịch sử để chắc khách hỏi về nó rồi trả lời đúng câu hỏi. Không giới thiệu lại, không liệt kê mẫu khác khi khách không hỏi.';
     case 'needs_context':
-      return 'Tin nhắn không nêu sản phẩm nào và chưa có sản phẩm nào chắc chắn trong cuộc chat. Câu hỏi cần biết sản phẩm (giá, còn hàng, thông số) thì hỏi lại tên mẫu hoặc xin link, một câu ngắn. Không cần biết sản phẩm (chính sách, giao hàng, hóa đơn, hẹn giờ…) thì trả lời thẳng ý khách. Không đoán sản phẩm.';
+      return 'Tin nhắn không nêu sản phẩm nào và chưa có sản phẩm nào chắc chắn trong cuộc chat. Câu hỏi cần biết sản phẩm (giá, còn hàng, thông số) thì hỏi lại tên mẫu hoặc xin link, một câu ngắn. Không cần biết sản phẩm (chính sách, giao hàng, hóa đơn, hẹn giờ…) thì trả lời thẳng ý khách. Nếu lịch sử cho thấy nhân viên đang bàn dở đơn hàng, báo giá hoặc lỗi máy với khách thì KHÔNG hỏi lại tên mẫu hay thông tin khách đã gửi: ghi nhận đúng yêu cầu mới và nói nhân viên đang phụ trách sẽ phản hồi. Không đoán sản phẩm.';
     case 'not_found':
       return `Danh mục không có sản phẩm khớp${types ? ` (${types})` : ''}. Nói chưa thấy trong danh mục và đã nhờ nhân viên kiểm tra, không giới thiệu hàng không liên quan.`;
     default:
